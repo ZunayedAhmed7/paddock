@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sign in · zunayed7.Paddock</title>
+  <link rel="stylesheet" href="/paddock.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="/" aria-label="zunayed7.Paddock home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>zunayed7<span class="brand-muted">.Paddock</span></span>
+      </a>
+    </div>
+  </header>
+  <main class="wrap main">
+    <section class="paddock-login" aria-labelledby="login-heading">
+      <h1 id="login-heading">Sign in</h1>
+      <form class="paddock-login-form" method="post" action="/login">
+        <!-- LOGIN_ERROR -->
+        <div>
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" required maxlength="32"
+                 autocapitalize="none" spellcheck="false" autocomplete="username" autofocus>
+        </div>
+        <div>
+          <label for="password">Web password</label>
+          <input id="password" name="password" type="password" required maxlength="128"
+                 autocomplete="current-password">
+        </div>
+        <button class="button primary" type="submit">Sign in</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

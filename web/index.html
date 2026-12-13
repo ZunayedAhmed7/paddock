@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>zunayed7.Paddock · Race Control</title>
+  <link rel="stylesheet" href="/paddock.css">
+  <script src="/live.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="/" aria-label="zunayed7.Paddock home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>zunayed7<span class="brand-muted">.Paddock</span></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#race" aria-current="page">Race control</a>
+        <a href="#mods">Mod library</a>
+        <a href="#admin" id="admin-nav" hidden>Admin</a>
+      </nav>
+      <form class="account-wrap" action="/logout" method="post">
+        <button type="submit" class="button secondary compact">Sign out</button>
+      </form>
+    </div>
+  </header>
+
+  <main id="main" class="wrap main">
+    <section id="race" data-page>
+    <div class="page-head">
+      <h1>Race control</h1><button type="button" class="button primary" id="build">Build a session</button>
+    </div>
+    <div class="race-grid">
+      <article class="feature live-strip" id="feature" aria-labelledby="live-track" data-circuit="offline">
+        <div class="feature-image" id="feature-image" aria-hidden="true"></div>
+        <div class="feature-content">
+          <p class="kicker"><span></span> Current session</p>
+          <h2 id="live-track">Checking server</h2>
+          <p class="feature-layout" id="live-layout"></p>
+          <div class="feature-facts" id="live-facts" aria-label="Live session details" hidden></div>
+          <div class="live-actions">
+            <button type="button" class="button light compact" id="join-address" hidden>Get join address</button>
+            <button type="button" class="button secondary compact" id="server-toggle" hidden>Stop server</button>
+          </div>
+          <p id="join-details" class="help" hidden></p>
+        </div>
+      </article>
+
+      <aside class="garage" aria-label="Server status">
+        <div class="server-panel">
+          <div class="panel-heading">
+            <h2>Server status</h2>
+            <span class="service-state" id="service-state" data-state="offline" role="status">
+              <i aria-hidden="true"></i><span id="service-label">Checking</span>
+            </span>
+          </div>
+          <div class="driver-count">
+            <div><span id="driver-count">–</span><span class="driver-cap" id="driver-cap"></span></div>
+            <span>Drivers online</span>
+          </div>
+          <div class="driver-state" id="driver-state">Waiting for the game server.</div>
+          <a class="small-link" href="#mods">Mod library</a>
+        </div>
+      </aside>
+    </div>
+      <section class="builder" id="builder" aria-labelledby="build-title">
+        <header class="builder-head">
+          <h2 id="build-title" tabindex="-1">Session setup</h2>
+          <span id="draft-status" class="draft-status" role="status"></span>
+        </header>
+        <div class="builder-body">
+          <form id="build-form">
+            <div class="build-tabs" role="tablist" aria-label="Session settings">
+              <button id="tab-grid" type="button" role="tab" data-build-tab="grid" aria-controls="panel-grid" aria-selected="true">Grid</button>
+              <button id="tab-weekend" type="button" role="tab" data-build-tab="weekend" aria-controls="panel-weekend" aria-selected="false" tabindex="-1">Weekend</button>
+              <button id="tab-weather" type="button" role="tab" data-build-tab="weather" aria-controls="panel-weather" aria-selected="false" tabindex="-1">Weather &amp; time</button>
+              <button id="tab-assists" type="button" role="tab" data-build-tab="assists" aria-controls="panel-assists" aria-selected="false" tabindex="-1">Assists</button>
+            </div>
+
+            <div class="build-pane" id="panel-grid" role="tabpanel" aria-labelledby="tab-grid">
+              <div class="two-fields">
+                <div><label for="track-select">Track</label><select id="track-select"></select></div>
+                <div><label for="layout-select">Layout</label><select id="layout-select"></select></div>
+              </div>
+              <fieldset class="car-picker">
+                <legend>Car lineup <span class="inline-count" id="car-count"></span></legend>
+                <div class="lineup-shortcuts" aria-label="Car lineup presets">
+                  <button class="button secondary compact" type="button" data-lineup="gt3">GT3</button>
+                  <button class="button secondary compact" type="button" data-lineup="cup">MX-5 Cup</button>
+                  <button class="button secondary compact" type="button" data-lineup="drift">Drift</button>
+                  <button class="button secondary compact" type="button" data-lineup="clear">Clear</button>
+                </div>
+                <div id="car-options" class="car-options"></div>
+              </fieldset>
+            </div>
+
+            <div class="build-pane" id="panel-weekend" role="tabpanel" aria-labelledby="tab-weekend" hidden>
+              <div class="settings-grid">
+                <div><label for="session-format">Session format</label>
+                  <select id="session-format"><option value="race">Quick race</option><option value="practice">Open practice</option></select>
+                </div>
+                <div><label for="driver-slots">Driver slots</label><input id="driver-slots" type="number" min="1" max="24" required></div>
+                <div><label for="practice-minutes">Practice (min)</label><input id="practice-minutes" type="number" min="0" max="180" required></div>
+                <div data-race-setting><label for="qualify-minutes">Qualifying (min)</label><input id="qualify-minutes" type="number" min="0" max="120" required></div>
+                <div data-race-setting><label for="race-laps">Race laps</label><input id="race-laps" type="number" min="1" max="100" required></div>
+                <div data-race-setting><label for="grid-wait">Grid wait (sec)</label><input id="grid-wait" type="number" min="10" max="180" required></div>
+              </div>
+              <p class="help" id="build-format-note"></p>
+            </div>
+
+            <div class="build-pane" id="panel-weather" role="tabpanel" aria-labelledby="tab-weather" hidden>
+              <div class="settings-grid">
+                <div><label for="weather-engine">Weather mode</label><select id="weather-engine"><option value="sol">Sol / CSP WeatherFX</option><option value="base">Base game</option></select></div>
+                <div><label for="conditions">Conditions</label><select id="conditions"></select></div>
+                <div><label for="start-time">Track-local start time</label><input id="start-time" type="time" required></div>
+                <div><label for="time-rate">Time multiplier</label><select id="time-rate"><option value="0">Fixed time</option><option value="1">1× real time</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></div>
+                <div><label for="air-temperature">Air temp (°C)</label><input id="air-temperature" type="number" min="5" max="55" required></div>
+                <div><label for="road-temperature">Track temp (°C)</label><input id="road-temperature" type="number" min="5" max="75" required></div>
+                <div><label for="wind-speed">Wind (km/h)</label><input id="wind-speed" type="number" min="0" max="50" required></div>
+                <div><label for="track-grip">Starting grip</label><select id="track-grip"><option value="95">Green · 95%</option><option value="98">Fast · 98%</option><option value="100">Optimum · 100%</option></select></div>
+              </div>
+              <div class="lineup-shortcuts time-shortcuts" aria-label="Time presets">
+                <button class="button secondary compact" type="button" data-clock="12:00">Midday</button>
+                <button class="button secondary compact" type="button" data-clock="17:30">Late afternoon</button>
+                <button class="button secondary compact" type="button" data-clock="22:00">Night</button>
+              </div>
+              <p class="help" id="weather-note"></p>
+            </div>
+
+            <div class="build-pane" id="panel-assists" role="tabpanel" aria-labelledby="tab-assists" hidden>
+              <div class="settings-grid assists-grid">
+                <div><label for="abs-mode">ABS</label><select id="abs-mode"><option value="0">Off</option><option value="1">Factory</option><option value="2">Always allowed</option></select></div>
+                <div><label for="tc-mode">Traction control</label><select id="tc-mode"><option value="0">Off</option><option value="1">Factory</option><option value="2">Always allowed</option></select></div>
+                <div><label for="damage-rate">Damage (%)</label><input id="damage-rate" type="number" min="0" max="100" required></div>
+                <div><label for="fuel-rate">Fuel use (%)</label><input id="fuel-rate" type="number" min="0" max="200" required></div>
+                <div><label for="tyre-rate">Tyre wear (%)</label><input id="tyre-rate" type="number" min="0" max="200" required></div>
+              </div>
+              <div class="toggle-grid">
+                <label><input id="stability" type="checkbox"> Stability control</label>
+                <label><input id="auto-clutch" type="checkbox"> Auto clutch</label>
+                <label><input id="tyre-blankets" type="checkbox"> Tyre blankets</label>
+              </div>
+            </div>
+          </form>
+
+          <aside class="build-brief" aria-labelledby="brief-heading">
+            <h3 id="brief-heading">Setup summary</h3>
+            <div id="build-track-preview" class="build-preview" aria-hidden="true"></div>
+            <p class="brief-track" id="brief-track"></p>
+            <dl class="detail-list" id="brief-facts"></dl>
+            <label for="saved-presets">Saved setups</label>
+            <select id="saved-presets"></select>
+            <div class="lineup-shortcuts">
+              <button type="button" class="button secondary compact" id="load-preset">Load</button>
+              <button type="button" class="button secondary compact" id="delete-preset">Remove</button>
+            </div>
+            <label for="preset-name">New setup name</label>
+            <input id="preset-name" maxlength="48">
+            <button type="button" class="button secondary compact" id="save-preset">Save setup</button>
+          </aside>
+        </div>
+        <div class="builder-footer">
+          <p id="build-decision" aria-live="polite"></p>
+          <button type="button" class="button secondary" id="reset-draft">Load current setup</button>
+          <button class="button primary" form="build-form" id="launch-session">Launch session</button>
+        </div>
+      </section>
+
+    </section>
+    <section id="mods" data-page hidden>
+      <div class="page-head">
+        <h1 tabindex="-1">Mod library</h1>
+        <button class="button primary" type="button" id="open-upload"><span class="plus" aria-hidden="true"></span> Upload mod</button>
+      </div>
+      <div class="mod-storage">
+        <div>
+          <h2>Mod storage</h2>
+          <div class="storage-values"><strong data-used>—</strong><span data-limit>—</span></div>
+        </div>
+        <div class="mod-meter">
+          <div class="meter" role="meter" aria-label="Mod storage used" aria-valuemin="0" aria-valuemax="40" aria-valuenow="8.4"><span></span></div>
+          <p><span data-remaining>—</span> available for mods</p>
+        </div>
+      </div>
+      <div class="table-top">
+        <div class="filters" aria-label="Mod types">
+          <button type="button" data-filter="all" aria-pressed="true">All mods</button>
+          <button type="button" data-filter="car" aria-pressed="false">Cars</button>
+          <button type="button" data-filter="track" aria-pressed="false">Tracks</button>
+        </div>
+        <label class="search"><span class="sr-only">Search mods</span><span class="search-icon" aria-hidden="true"></span><input id="mod-search" type="search" placeholder="Search mods"></label>
+      </div>
+      <p class="help" id="upload-permission" hidden>Your account can use installed mods. Ask the host for upload access.</p>
+      <div id="pending-uploads"></div>
+      <div class="mod-grid" id="mod-rows" aria-label="Installed cars and tracks"></div>
+    </section>
+
+
+    <section id="admin" data-page hidden>
+      <div class="page-head"><h1>Admin</h1></div>
+      <div class="admin-grid">
+        <section class="box">
+          <h2>Friend access</h2>
+          <p class="help">Create accounts on the Dell with <code>manage.py add-user</code>. Choose who can upload here.</p>
+          <div id="friend-list"></div>
+        </section>
+        <section class="box">
+          <h2>Storage</h2>
+          <dl class="detail-list">
+            <div><dt>Disk free</dt><dd id="disk-free">—</dd></div>
+            <div><dt>Mod quota</dt><dd data-limit>—</dd></div>
+            <div><dt>Transfers in progress</dt><dd id="disk-staged">—</dd></div>
+          </dl>
+        </section>
+      </div>
+    </section>
+    <noscript><p class="noscript">Enable JavaScript to view the live session.</p></noscript>
+  </main>
+
+  <dialog id="upload-dialog" aria-labelledby="upload-title">
+    <div class="dialog-head"><h2 id="upload-title">Upload mod</h2></div>
+    <form id="upload-form">
+      <label for="mod-file">Car or track ZIP</label>
+      <input type="file" id="mod-file" accept=".zip" required>
+      <p class="help">Resume a transfer by selecting the same file again.</p>
+      <label id="replace-row" hidden><input id="replace-upload" type="checkbox"> Replace an installed upload</label>
+      <label for="upload-progress" id="progress-status">Ready</label>
+      <progress id="upload-progress" max="100" value="0"></progress>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" id="close-upload">Close</button>
+        <button type="submit" class="button primary" id="start-upload">Upload ZIP</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

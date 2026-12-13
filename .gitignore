@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+*.py[cod]
+*.sqlite3*
+.env
+*.pem
+*.key
+state/
+game/
+releases/
