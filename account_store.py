@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import BoundedSemaphore
 
 SESSION_SECONDS = 8 * 60 * 60
-MIN_PASSWORD = 15
+MIN_PASSWORD = 7
 MAX_PASSWORD = 128
 USERNAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}", re.ASCII)
 SESSION_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}", re.ASCII)
