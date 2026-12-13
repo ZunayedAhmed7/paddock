@@ -43,6 +43,6 @@ jobs:
           tar -czf "$artifact/paddock-release.tar.gz" -- ./*.py requirements.txt web deploy
           cd "$artifact"
           sha256sum paddock-release.tar.gz > paddock-release.tar.gz.sha256
-          gh release create "paddock-$GITHUB_SHA" --target "$GITHUB_SHA" --latest \
+          gh release create --repo "$GITHUB_REPOSITORY" "paddock-$GITHUB_SHA" --target "$GITHUB_SHA" --latest \
             --title "Paddock ${GITHUB_SHA:0:8}" --generate-notes \
             paddock-release.tar.gz paddock-release.tar.gz.sha256
