@@ -1,0 +1,24 @@
+[Unit]
+Description=zunayed7.Paddock Assetto Corsa controller
+After=network.target
+
+[Service]
+Type=exec
+User=paddock
+Group=paddock
+WorkingDirectory=/opt/paddock/current
+EnvironmentFile=/etc/paddock/config
+ExecStart=/opt/paddock/current/.venv/bin/python controller.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+KillMode=mixed
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/paddock
+
+[Install]
+WantedBy=multi-user.target

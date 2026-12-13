@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for Paddock updates every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

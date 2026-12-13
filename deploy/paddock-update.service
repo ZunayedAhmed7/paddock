@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for a published Paddock release
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/paddock/repository
+
+[Service]
+Type=oneshot
+ExecStart=/opt/paddock/current/deploy/update.sh

@@ -1,0 +1,9 @@
+{
+  "name": "Paddock",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.13-bookworm",
+  "runArgs": ["--device=/dev/net/tun"],
+  "features": {
+    "ghcr.io/tailscale/codespace/tailscale": {}
+  },
+  "postCreateCommand": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt"
+}

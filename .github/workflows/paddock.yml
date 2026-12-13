@@ -1,0 +1,48 @@
+name: Test and release Paddock
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a tested release for the Dell
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Python and run tests
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt -r tests/requirements.txt
+          .venv/bin/python -m unittest discover -s tests -v
+          node --check web/live.js
+          bash -n deploy/install.sh deploy/update.sh
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: paddock-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact="$RUNNER_TEMP/paddock-artifact"
+          mkdir -p "$artifact"
+          tar -czf "$artifact/paddock-release.tar.gz" -- ./*.py requirements.txt web deploy
+          cd "$artifact"
+          sha256sum paddock-release.tar.gz > paddock-release.tar.gz.sha256
+          gh release create "paddock-$GITHUB_SHA" --target "$GITHUB_SHA" --latest \
+            --title "Paddock ${GITHUB_SHA:0:8}" --generate-notes \
+            paddock-release.tar.gz paddock-release.tar.gz.sha256

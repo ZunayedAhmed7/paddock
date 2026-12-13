@@ -1,0 +1,22 @@
+[Unit]
+Description=zunayed7.Paddock web panel
+After=network.target
+
+[Service]
+Type=exec
+User=paddock
+Group=paddock
+WorkingDirectory=/opt/paddock/current
+EnvironmentFile=/etc/paddock/config
+ExecStart=/opt/paddock/current/.venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8765 --no-proxy-headers
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/paddock/state
+
+[Install]
+WantedBy=multi-user.target
