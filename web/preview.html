@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Interactive race control and mod library prototype for an Assetto Corsa friends server.">
-  <title>zunayed7.Paddock · Race Control</title>
+  <title>Paddock.zunayed7 · Race Control</title>
   <style>
 @font-face {
   font-family: "Barlow Condensed";
@@ -502,6 +502,7 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color:
   .builder-footer .button { flex: 1; padding-inline: .45rem; font-size: .86rem; }
 }
 </style>
+<link rel="stylesheet" href="/session-setup.css">
 <!--
 
 Monza photo by Interceptor73, Creative Commons Attribution 2.0.
@@ -630,9 +631,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <a class="skip" href="#main">Skip to content</a>
   <header class="masthead">
     <div class="wrap masthead-inner">
-      <a class="brand" href="#race" aria-label="zunayed7.Paddock home">
+      <a class="brand" href="#race" aria-label="Paddock.zunayed7 home">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>zunayed7<span class="brand-muted">.Paddock</span></span>
+        <span>Paddock<span class="brand-muted">.zunayed7</span></span>
       </a>
       <nav aria-label="Main navigation" id="nav">
         <a href="#race" aria-current="page">Race control</a>
@@ -657,9 +658,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <section id="race" data-page>
       <div class="page-head">
         <h1 tabindex="-1">Race control</h1>
-        <button class="button primary" type="button" data-build="custom">
-          <span class="plus" aria-hidden="true"></span> Build a session
-        </button>
+              <div class="session-launch">
+        <button type="submit" class="button primary" id="launch-session" form="build-form" aria-describedby="build-decision" disabled>Launch session</button>
+        <p id="build-decision" class="help" aria-live="polite">Choose a track and add cars.</p>
+        <button type="button" class="small-link" id="review-setup" hidden>Review settings</button>
+      </div>
       </div>
 
       <div class="race-grid">
@@ -703,77 +706,105 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </header>
         <div class="builder-body">
           <form id="build-form" novalidate>
-            <div class="build-tabs" role="tablist" aria-label="Session settings">
-              <button id="tab-grid" type="button" role="tab" data-build-tab="grid" aria-controls="panel-grid" aria-selected="true">Grid</button>
-              <button id="tab-weekend" type="button" role="tab" data-build-tab="weekend" aria-controls="panel-weekend" aria-selected="false" tabindex="-1">Weekend</button>
-              <button id="tab-weather" type="button" role="tab" data-build-tab="weather" aria-controls="panel-weather" aria-selected="false" tabindex="-1">Weather &amp; time</button>
-              <button id="tab-assists" type="button" role="tab" data-build-tab="assists" aria-controls="panel-assists" aria-selected="false" tabindex="-1">Assists</button>
-            </div>
-
-            <div class="build-pane" id="panel-grid" role="tabpanel" aria-labelledby="tab-grid">
+            <section class="setup-section setup-stage" aria-labelledby="track-heading">
+              <header class="setup-section-head">
+                <span class="setup-index" aria-hidden="true">01</span>
+                <div><h3 id="track-heading">Track</h3><p class="help">Choose your circuit and layout.</p></div>
+              </header>
+              <div class="track-choice-row">
               <div class="two-fields">
-                <div><label for="track-select">Track</label><select id="track-select"></select></div>
-                <div><label for="layout-select">Layout</label><select id="layout-select"></select></div>
+                <div><label for="track-select">Track</label><select id="track-select" required></select></div>
+                <div id="layout-field"><label for="layout-select">Layout</label><select id="layout-select"></select></div>
               </div>
-              <fieldset class="car-picker">
-                <legend>Car lineup <span class="inline-count" id="car-count"></span></legend>
-                <div class="lineup-shortcuts" aria-label="Car lineup presets">
-                  <button class="button secondary compact" type="button" data-lineup="gt3">GT3</button>
-                  <button class="button secondary compact" type="button" data-lineup="cup">MX-5 Cup</button>
-                  <button class="button secondary compact" type="button" data-lineup="drift">Drift</button>
-                  <button class="button secondary compact" type="button" data-lineup="clear">Clear</button>
+              <div id="selected-track-art" class="selected-track-art" aria-hidden="true" hidden></div>
+              </div>
+            </section>
+
+            <section class="setup-section setup-stage" aria-labelledby="cars-heading">
+              <header class="setup-section-head">
+                <span class="setup-index" aria-hidden="true">02</span>
+                <div><h3 id="cars-heading">Lineup</h3><p class="help">Pick your cars, then set their slots.</p></div>
+                <span id="car-count" class="inline-count"></span>
+              </header>
+              <div class="lineup-overview">
+                <div><p id="slot-total" class="slot-total" aria-live="polite">0 slots used</p><p id="capacity-note" class="help"></p></div>
+                <div class="lineup-actions">
+                  <button type="button" class="button secondary" id="open-car-picker" disabled>+ Add cars</button>
+                  <button type="button" class="small-link" data-lineup="clear" disabled>Clear lineup</button>
                 </div>
-                <div id="car-options" class="car-options"></div>
-              </fieldset>
-            </div>
+              </div>
+              <div id="selected-cars" class="selected-cars" aria-label="Selected car slots"></div>
+              <p class="help">New cars start with 5 slots. Counts adjust to fit the track.</p>
+              <p id="slot-adjustments" class="slot-adjustments" role="status" hidden></p>
+              <p id="car-picker-note" class="help" role="status"></p>
+            </section>
 
-            <div class="build-pane" id="panel-weekend" role="tabpanel" aria-labelledby="tab-weekend" hidden>
-              <div class="settings-grid">
-                <div><label for="session-format">Session format</label>
-                  <select id="session-format"><option value="race">Quick race</option><option value="practice">Open practice</option></select>
+            <section class="setup-section setup-stage session-settings" aria-labelledby="session-heading">
+              <header class="setup-section-head">
+                <span class="setup-index" aria-hidden="true">03</span>
+                <div><h3 id="session-heading">Session</h3><p class="help">Set the format and driving conditions.</p></div>
+                <div class="session-mode" role="group" aria-label="Session type">
+                  <button type="button" data-session-mode="practice" aria-pressed="true">Practice</button>
+                  <button type="button" data-session-mode="race" aria-pressed="false">Race</button>
                 </div>
-                <div><label for="driver-slots">Driver slots</label><input id="driver-slots" type="number" min="2" max="18" required></div>
-                <div><label for="practice-minutes">Practice (min)</label><input id="practice-minutes" type="number" min="0" max="180" required></div>
-                <div data-race-setting><label for="qualify-minutes">Qualifying (min)</label><input id="qualify-minutes" type="number" min="0" max="120" required></div>
-                <div data-race-setting><label for="race-laps">Race laps</label><input id="race-laps" type="number" min="1" max="200" required></div>
-                <div data-race-setting><label for="grid-wait">Grid wait (sec)</label><input id="grid-wait" type="number" min="15" max="300" required></div>
-              </div>
-              <p class="help" id="build-format-note"></p>
-            </div>
+              </header>
 
-            <div class="build-pane" id="panel-weather" role="tabpanel" aria-labelledby="tab-weather" hidden>
-              <div class="settings-grid">
-                <div><label for="weather-engine">Weather mode</label><select id="weather-engine"><option value="sol">Sol / CSP WeatherFX</option><option value="base">Base game</option></select></div>
-                <div><label for="conditions">Conditions</label><select id="conditions"></select></div>
-                <div><label for="start-time">Track-local start time</label><input id="start-time" type="time" required></div>
-                <div><label for="time-rate">Time multiplier</label><select id="time-rate"><option value="0">Fixed time</option><option value="1">1× real time</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option></select></div>
-                <div><label for="air-temperature">Air temp (°C)</label><input id="air-temperature" type="number" min="0" max="50" required></div>
-                <div><label for="road-temperature">Track temp (°C)</label><input id="road-temperature" type="number" min="0" max="70" required></div>
-                <div><label for="wind-speed">Wind (km/h)</label><input id="wind-speed" type="number" min="0" max="100" required></div>
-                <div><label for="track-grip">Starting grip</label><select id="track-grip"><option value="95">Green · 95%</option><option value="98">Fast · 98%</option><option value="100">Optimum · 100%</option></select></div>
+              <div id="practice-options" class="practice-settings">
+                <div class="practice-explainer"><h4>Open practice</h4><p class="help">Sessions repeat automatically. The lobby stays open until you change or stop it.</p></div>
+                <div class="practice-length"><label for="practice-minutes">Session length (min)</label><input id="practice-minutes" type="number" min="1" max="180" required></div>
               </div>
-              <div class="lineup-shortcuts time-shortcuts" aria-label="Time presets">
-                <button class="button secondary compact" type="button" data-clock="12:00">Midday</button>
-                <button class="button secondary compact" type="button" data-clock="17:30">Late afternoon</button>
-                <button class="button secondary compact" type="button" data-clock="22:00">Night</button>
-              </div>
-              <p class="help" id="weather-note"></p>
-            </div>
 
-            <div class="build-pane" id="panel-assists" role="tabpanel" aria-labelledby="tab-assists" hidden>
-              <div class="settings-grid assists-grid">
-                <div><label for="abs-mode">ABS</label><select id="abs-mode"><option value="0">Off</option><option value="1">Factory</option><option value="2">Always allowed</option></select></div>
-                <div><label for="tc-mode">Traction control</label><select id="tc-mode"><option value="0">Off</option><option value="1">Factory</option><option value="2">Always allowed</option></select></div>
-                <div><label for="damage-rate">Damage (%)</label><input id="damage-rate" type="number" min="0" max="100" required></div>
-                <div><label for="fuel-rate">Fuel use (%)</label><input id="fuel-rate" type="number" min="0" max="500" required></div>
-                <div><label for="tyre-rate">Tyre wear (%)</label><input id="tyre-rate" type="number" min="0" max="500" required></div>
-              </div>
-              <div class="toggle-grid">
-                <label><input id="stability" type="checkbox"> Stability control</label>
-                <label><input id="auto-clutch" type="checkbox"> Auto clutch</label>
-                <label><input id="tyre-blankets" type="checkbox"> Tyre blankets</label>
-              </div>
-            </div>
+              <section id="race-options" aria-labelledby="race-heading" hidden>
+                <h4 id="race-heading">Race settings</h4>
+                <div class="settings-grid">
+                  <div><label for="race-practice-minutes">Practice warm-up (min)</label><input id="race-practice-minutes" type="number" min="0" max="180" value="30" required></div>
+                  <div><label for="qualify-minutes">Qualifying (min)</label><input id="qualify-minutes" type="number" min="0" max="120" required></div>
+                  <div><label for="race-laps">Race laps</label><input id="race-laps" type="number" min="1" max="100" required></div>
+                  <div><label for="grid-wait">Grid wait (sec)</label><input id="grid-wait" type="number" min="10" max="180" required></div>
+                </div>
+                <p class="help">Use 0 minutes to skip practice warm-up or qualifying.</p>
+              </section>
+
+              <details class="setup-options" id="weather-options">
+                <summary>Weather &amp; time</summary>
+                <div class="setup-section">
+                <div class="settings-grid">
+                  <div><label for="weather-engine">Weather mode</label><select id="weather-engine"><option value="sol">Sol / CSP WeatherFX</option><option value="base">Base game</option></select></div>
+                  <div><label for="conditions">Conditions</label><select id="conditions"></select></div>
+                  <div><label for="start-time">Track-local start time</label><input id="start-time" type="time" required></div>
+                  <div><label for="time-rate">Time multiplier</label><select id="time-rate"><option value="0">Fixed time</option><option value="1">1× real time</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></div>
+                  <div><label for="air-temperature">Air temp (°C)</label><input id="air-temperature" type="number" min="5" max="55" required></div>
+                  <div><label for="road-temperature">Track temp (°C)</label><input id="road-temperature" type="number" min="5" max="75" required></div>
+                  <div><label for="wind-speed">Wind (km/h)</label><input id="wind-speed" type="number" min="0" max="50" required></div>
+                  <div><label for="track-grip">Starting grip</label><select id="track-grip"><option value="95">Green · 95%</option><option value="98">Fast · 98%</option><option value="100">Optimum · 100%</option></select></div>
+                </div>
+                <div class="lineup-shortcuts time-shortcuts" aria-label="Time presets">
+                  <button class="button secondary compact" type="button" data-clock="12:00">Midday</button>
+                  <button class="button secondary compact" type="button" data-clock="17:30">Late afternoon</button>
+                  <button class="button secondary compact" type="button" data-clock="22:00">Night</button>
+                </div>
+                <p class="help" id="weather-note"></p>
+                </div>
+              </details>
+
+              <details class="setup-options" id="assist-options">
+                <summary>Assists &amp; realism</summary>
+                <div class="setup-section">
+                <div class="settings-grid assists-grid">
+                  <div><label for="abs-mode">ABS</label><select id="abs-mode"><option value="0">Off</option><option value="1">Factory</option><option value="2">Always allowed</option></select></div>
+                  <div><label for="tc-mode">Traction control</label><select id="tc-mode"><option value="0">Off</option><option value="1">Factory</option><option value="2">Always allowed</option></select></div>
+                  <div><label for="damage-rate">Damage (%)</label><input id="damage-rate" type="number" min="0" max="100" required></div>
+                  <div><label for="fuel-rate">Fuel use (%)</label><input id="fuel-rate" type="number" min="0" max="200" required></div>
+                  <div><label for="tyre-rate">Tyre wear (%)</label><input id="tyre-rate" type="number" min="0" max="200" required></div>
+                </div>
+                <div class="toggle-grid">
+                  <label><input id="stability" type="checkbox"> Stability control</label>
+                  <label><input id="auto-clutch" type="checkbox"> Auto clutch</label>
+                  <label><input id="tyre-blankets" type="checkbox"> Tyre blankets</label>
+                </div>
+                </div>
+              </details>
+            </section>
           </form>
 
           <aside class="build-brief" aria-labelledby="brief-heading">
@@ -781,12 +812,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <div id="build-track-preview" class="build-preview" aria-hidden="true"></div>
             <p class="brief-track" id="brief-track"></p>
             <dl class="detail-list" id="brief-facts"></dl>
+            <div class="saved-setup-tools">
+              <h4>Saved setups</h4>
+              <label for="saved-presets" class="sr-only">Saved setups</label>
+              <select id="saved-presets"></select>
+              <div class="lineup-shortcuts">
+                <button type="button" class="button secondary compact" id="load-preset">Load</button>
+                <button type="button" class="button secondary compact" id="delete-preset">Remove</button>
+              </div>
+              <label for="preset-name">New setup name</label>
+              <input id="preset-name" maxlength="48">
+              <button type="button" class="button secondary compact" id="save-preset">Save setup</button>
+              <button type="button" class="button secondary compact" id="reset-draft">Load current setup</button>
+            </div>
           </aside>
-        </div>
-        <div class="builder-footer">
-          <p id="build-decision" aria-live="polite"></p>
-          <button type="button" class="button secondary" id="reset-draft">Load current setup</button>
-          <button class="button primary" form="build-form" id="launch-session">Launch session</button>
         </div>
       </section>
 
@@ -802,6 +841,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <h1 tabindex="-1">Mod library</h1>
         <button class="button primary" type="button" id="open-upload"><span class="plus" aria-hidden="true"></span> Upload mod</button>
       </div>
+      <p class="help mod-intro">Cars and tracks uploaded by your group.</p>
       <div class="mod-storage">
         <div>
           <h2>Mod storage</h2>
@@ -821,7 +861,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <label class="search"><span class="sr-only">Search mods</span><span class="search-icon" aria-hidden="true"></span><input id="mod-search" type="search" placeholder="Search mods"></label>
       </div>
       <p class="help" id="upload-permission" hidden>Your account can use installed mods. Ask the host for upload access.</p>
-      <div class="mod-grid" id="mod-rows" aria-label="Installed mods"></div>
+      <div class="mod-grid" id="mod-rows" aria-label="User-uploaded cars and tracks"></div>
     </section>
 
     <section id="admin" data-page hidden>
@@ -875,10 +915,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </section>
 
     <footer class="footer">
-      <span>zunayed7.Paddock <span class="footer-sep">/</span> UI preview</span>
+      <span>Paddock.zunayed7 <span class="footer-sep">/</span> UI preview</span>
       <span><a href="https://commons.wikimedia.org/wiki/File:Charles_Leclerc,_Ferrari_SF90_holds_off_Lewis_Hamilton,_Mercedes_F1_W10,_2019_Italian_Grand_Prix,_Monza,_8th_September.jpg" target="_blank" rel="noopener noreferrer">Monza photo by Interceptor73</a> <span class="footer-sep">/</span> <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a> <span class="footer-sep">/</span> <button class="credits-link" id="asset-credits" type="button">Preview credits</button></span>
     </footer>
   </main>
+
+  <dialog id="car-picker-dialog" class="car-browser" aria-labelledby="car-picker-title">
+    <header class="car-browser-head">
+      <div><p class="kicker">Installed cars</p><h2 id="car-picker-title">Add to your lineup</h2></div>
+      <button type="button" class="button secondary compact" id="close-car-picker" aria-label="Close car browser">Close</button>
+    </header>
+    <div class="car-browser-tools">
+      <div><label for="car-search">Search cars</label><input id="car-search" type="search" placeholder="Search model, brand or tag" autocomplete="off"></div>
+      <div><label for="car-brand">Brand</label><select id="car-brand"><option value="">All brands</option></select></div>
+    </div>
+    <div class="lineup-shortcuts" aria-label="Quick car lineups">
+      <span class="help">Quick lineups</span>
+      <button class="button secondary compact" type="button" data-lineup="gt3" disabled>GT3</button>
+      <button class="button secondary compact" type="button" data-lineup="cup" disabled>MX-5 Cup</button>
+      <button class="button secondary compact" type="button" data-lineup="drift" disabled>Drift</button>
+    </div>
+    <p id="car-picker-results" class="help" aria-live="polite"></p>
+    <div id="car-options" class="car-options" aria-label="Available cars"></div>
+    <footer class="car-browser-footer">
+      <p id="car-browser-capacity" aria-live="polite"></p>
+      <button type="button" class="button primary" id="car-picker-done">Done</button>
+    </footer>
+  </dialog>
 
   <dialog id="upload-dialog" aria-labelledby="upload-title">
     <div class="dialog-head">
@@ -924,7 +987,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
   <noscript><p class="noscript">Enable JavaScript to try the interactive preview.</p></noscript>
-  <script>
+  <script type="module">
+import {SessionBuilder} from "./session-builder.mjs";
 const $ = (id) => document.getElementById(id);
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 const safe = (value) => String(value).replace(/[&<>"']/g, (char) => ({
@@ -945,19 +1009,11 @@ const weatherNames = {
 };
 const weatherModes = { base: ["clear", "few", "scattered", "overcast", "fog"], sol: Object.keys(weatherNames) };
 const defaults = {
-  drivers: 8, practice: 10, qualifying: 8, laps: 5, gridWait: 45,
-  engine: "sol", weather: "clear", time: "17:15", timeRate: 1,
+  drivers: 10, practice: 180, qualifying: 8, laps: 5, gridWait: 45,
+  engine: "base", weather: "clear", time: "17:15", timeRate: 1,
   air: 24, road: 31, wind: 5, grip: 100,
   abs: 1, tc: 1, stability: false, clutch: true, blankets: true, damage: 50, fuel: 100, wear: 100,
 };
-const numericFields = {
-  drivers: "driver-slots", practice: "practice-minutes", qualifying: "qualify-minutes", laps: "race-laps",
-  gridWait: "grid-wait", air: "air-temperature", road: "road-temperature", wind: "wind-speed",
-  damage: "damage-rate", fuel: "fuel-rate", wear: "tyre-rate",
-};
-const selectionFields = { engine: "weather-engine", time: "start-time" };
-const numericSelections = { timeRate: "time-rate", grip: "track-grip", abs: "abs-mode", tc: "tc-mode" };
-const toggleFields = { stability: "stability", clutch: "auto-clutch", blankets: "tyre-blankets" };
 const tracks = [
   { id: "monza", name: "Monza", full: "Autodromo Nazionale Monza", layouts: ["GP"] },
   { id: "silverstone", name: "Silverstone", full: "Silverstone Circuit", layouts: ["GP", "International", "National"] },
@@ -997,8 +1053,8 @@ const mods = [
   { id: 25, name: "Algarve", kind: "track", layouts: ["GP"], version: "1.0", size: 1.8, by: "Zunayed" },
 ];
 const state = {
-  account: host, current: { ...presets[0], cars: [...carGroups.gt3], settings: { ...defaults } },
-  server: "empty", filter: "all", nextMod: 26, nextFriend: 1,
+  account: host, current: { ...presets[2], cars: [...carGroups.drift], car_slots: {e30:5, z4drift:5}, settings: { ...defaults } },
+  server: "empty", filter: "all", nextMod: 26, nextFriend: 1, assets: {cars:[], tracks:[]},
 };
 const LIMIT = 40;
 const DISK_OTHER = 52.4;
@@ -1006,7 +1062,6 @@ let page = "";
 let pendingFile = null;
 let uploadTimer = null;
 let noticeTimer = null;
-let draftPreviewKey;
 
 function showNotice(message) {
   const notice = $("notice");
@@ -1016,15 +1071,25 @@ function showNotice(message) {
   noticeTimer = setTimeout(() => { notice.hidden = true; }, 4200);
 }
 
+const sampleCarIDs = {z4:"bmw_z4_gt3", sls:"mercedes_sls_gt3", mp4:"mclaren_mp412c_gt3", mx5:"ks_mazda_mx5_cup",
+  e30:"bmw_m3_e30_drift", z4drift:"bmw_z4_drift", elise:"lotus_elise_sc"};
+const sampleTrackIDs = {silverstone:"ks_silverstone"};
 function trackChoices() {
-  return [...tracks, ...mods.filter(({ kind }) => kind === "track").map((mod) => ({
-    id: "mod-" + mod.id, name: mod.name, full: mod.name, layouts: mod.layouts || ["Default"],
-  }))];
+  return [...tracks, ...mods.filter(({kind}) => kind === "track").map((mod) => ({
+    id:"mod-" + mod.id, name:mod.name, full:mod.name, layouts:mod.layouts || ["Default"],
+  }))].map((track) => {
+    const source = state.assets.tracks.find(({id}) => id === (sampleTrackIDs[track.id] || track.id));
+    return {...track, image:source?.image, outline:source?.outline, badge:source?.badge, assetLayouts:source?.layouts || []};
+  });
 }
 function carChoices() {
-  return [...stockCars, ...mods.filter(({ kind }) => kind === "car").map((mod) => ({
-    id: "mod-" + mod.id, name: mod.name,
-  }))];
+  return [...stockCars, ...mods.filter(({kind}) => kind === "car").map((mod) => ({
+    id:"mod-" + mod.id, name:mod.name,
+  }))].map((car) => {
+    const source = state.assets.cars.find(({id, name}) => id === sampleCarIDs[car.id] || name === car.name);
+    return {...car, brand:source?.brand, category:source?.category, tags:source?.tags,
+      image:source?.image, badge:source?.badge};
+  });
 }
 const used = () => mods.reduce((total, row) => total + row.size, 0);
 const storage = (gb) => gb < 1 ? Math.round(gb * 1000) + " MB" : gb.toFixed(1) + " GB";
@@ -1090,7 +1155,7 @@ function renderPresets() {
     return `<button class="preset" type="button" data-build="${index}" style="--preset:${preset.accent}">
       <span class="preset-copy"><strong class="preset-title">${preset.title}</strong>
       <span class="preset-info">${circuit.name} · ${preset.layout}</span>
-      <span class="preset-mode">${preset.format === "race" ? "Quick race · 5 laps" : "Drift cars · 60 min"}</span></span>
+      <span class="preset-mode">${preset.format === "race" ? "Quick race · 5 laps" : "Open practice · repeats every 180 min"}</span></span>
       <canvas data-map="${preset.track}" data-accent="${preset.accent}" aria-hidden="true"></canvas></button>`;
   }).join("");
 }
@@ -1150,16 +1215,16 @@ function renderMods() {
   const query = $("mod-search").value.trim().toLowerCase();
   const rows = mods.filter((mod) => (state.filter === "all" || mod.kind === state.filter)
     && [mod.name, mod.by, mod.kind].some((value) => value.toLowerCase().includes(query)));
-  $("mod-rows").innerHTML = rows.map((mod) => `<article class="mod-tile">
-      <div class="mod-art">${previewMedia("mod-" + mod.id, mod.name)}
-        <span class="mod-type">${mod.kind === "car" ? "Car" : "Track"}</span>
-      </div>
-      <div class="mod-card-info">
+  $("mod-rows").innerHTML = rows.map((mod) => `<article class="mod-tile uploaded-mod-card">
+      <div class="mod-art">${previewMedia("mod-" + mod.id, mod.name)}</div>
+      <div class="mod-copy">
+        <span class="mod-kind">${mod.kind === "car" ? "Car" : "Track"}</span>
         <h3>${safe(mod.name)}</h3>
-        <p>${mod.version ? "v" + safe(mod.version) : "New import"} · Added by ${safe(mod.by)}</p>
-        <div class="mod-card-bottom"><span>${storage(mod.size)}</span>
-          <button type="button" class="button secondary compact" data-mod="${mod.id}" aria-label="Details for ${safe(mod.name)}">Details</button>
-        </div>
+        <p class="help">${mod.version ? "v" + safe(mod.version) + " · " : ""}${storage(mod.size)} · Uploaded by ${safe(mod.by)}</p>
+      </div>
+      <div class="mod-actions">
+        <button type="button" class="button secondary compact" data-download-mod="${mod.id}" aria-label="Download ${safe(mod.name)}">Download</button>
+        <button type="button" class="button secondary compact" data-mod="${mod.id}" aria-label="Details for ${safe(mod.name)}">Details</button>
       </div>
     </article>`).join("") || '<p class="help">No mods match your search.</p>';
   requestAnimationFrame(paintMaps);
@@ -1213,121 +1278,83 @@ function setPage(hash) {
   else location.hash = hash;
 }
 
+const setupNames = {gridWait:"grid_wait", timeRate:"time_rate", time:"clock"};
+function serverSetup(config) {
+  const settings = Object.fromEntries(Object.entries(config.settings).filter(([key]) => key !== "drivers")
+    .map(([key, value]) => [setupNames[key] || key, value]));
+  return {...settings, track:config.track, layout:config.layout, cars:config.cars,
+    car_slots:config.car_slots, drivers:config.car_slots ? undefined : config.settings.drivers, mode:config.format};
+}
 function getBuild() {
-  const cars = all("#car-options input:checked").map((input) => input.value);
-  const group = Object.keys(carGroups).find((key) =>
-    carGroups[key].length === cars.length && carGroups[key].every((id) => cars.includes(id))) || "custom";
-  const settings = { weather: $("conditions").value };
-  for (const [key, id] of Object.entries(numericFields)) settings[key] = $(id).valueAsNumber;
-  for (const [key, id] of Object.entries(selectionFields)) settings[key] = $(id).value;
-  for (const [key, id] of Object.entries(numericSelections)) settings[key] = Number($(id).value);
-  for (const [key, id] of Object.entries(toggleFields)) settings[key] = $(id).checked;
-  return {
-    track: $("track-select").value, layout: $("layout-select").value, group, cars,
-    format: $("session-format").value, settings,
-  };
+  const {track, layout, cars, car_slots, mode, ...values} = builder.selection();
+  const reverse = {grid_wait:"gridWait", time_rate:"timeRate", clock:"time"};
+  const settings = Object.fromEntries(Object.entries(values).map(([key, value]) => [reverse[key] || key, value]));
+  settings.drivers = Object.values(car_slots).reduce((sum, count) => sum + count, 0);
+  const group = Object.keys(carGroups).find((key) => carGroups[key].length === cars.length && carGroups[key].every((id) => cars.includes(id))) || "custom";
+  return {track, layout, cars, car_slots, format:mode, settings, group};
 }
-
-function layouts(currentLayout) {
-  const track = TRACK($("track-select").value);
-  $("layout-select").replaceChildren(...track.layouts.map((name) => new Option(name, name)));
-  if (track.layouts.includes(currentLayout)) $("layout-select").value = currentLayout;
-}
-
-function syncBuilderCatalog(config = getBuild()) {
-  const list = trackChoices();
-  $("track-select").replaceChildren(...list.map((track) => new Option(track.name, track.id)));
-  $("track-select").value = TRACK(config.track) ? config.track : state.current.track;
-  layouts(config.layout);
-  $("car-options").innerHTML = carChoices().map((car) => `<label><input type="checkbox"
-    value="${car.id}" ${config.cars.includes(car.id) ? "checked" : ""}> <span>${safe(car.name)}</span></label>`).join("");
-}
-
-function weatherOptions(preferred) {
-  const baseGame = $("weather-engine").value === "base";
-  const allowed = weatherModes[$("weather-engine").value];
-  $("conditions").replaceChildren(...allowed.map((key) => new Option(weatherNames[key], key)));
-  $("conditions").value = allowed.includes(preferred) ? preferred : allowed[0];
-  $("start-time").min = baseGame ? "08:00" : "";
-  $("start-time").max = baseGame ? "18:00" : "";
-  all("[data-clock]").forEach((button) => { button.disabled = baseGame && button.dataset.clock > "18:00"; });
-}
-
-function loadBuild(config) {
-  syncBuilderCatalog(config);
-  $("session-format").value = config.format;
-  const settings = config.settings;
-  for (const [key, id] of Object.entries({ ...numericFields, ...selectionFields, ...numericSelections })) $(id).value = settings[key];
-  for (const [key, id] of Object.entries(toggleFields)) $(id).checked = settings[key];
-  weatherOptions(settings.weather);
-}
-
-function selectBuilderTab(tab, focus = false) {
-  all("[data-build-tab]").forEach((button) => {
-    const selected = button.dataset.buildTab === tab;
-    button.setAttribute("aria-selected", String(selected));
-    button.tabIndex = selected ? 0 : -1;
-    $(button.getAttribute("aria-controls")).hidden = !selected;
-    if (focus && selected) button.focus();
-  });
-}
-
-function updateBuild() {
-  const isRace = $("session-format").value === "race";
-  all("[data-race-setting]").forEach((field) => {
-    field.hidden = !isRace;
-    field.querySelector("input").disabled = !isRace;
-  });
-  $("practice-minutes").min = isRace ? 0 : 1;
-
-  const chosen = getBuild();
-  const config = chosen.settings;
-  const busy = state.server === "busy";
-  const invalid = all("input[required]", $("build-form")).find((input) => !input.disabled && !input.validity.valid);
-  const firstIssue = invalid ? `Check ${invalid.labels[0].textContent.toLowerCase()}.`
-    : chosen.cars.length === 0 ? "Select at least one car model."
-    : chosen.cars.length > config.drivers ? "Choose fewer models or increase driver slots." : "";
-  $("car-count").textContent = `${chosen.cars.length} selected`;
-  $("build-format-note").textContent = isRace ? "Use 0 minutes to skip practice or qualifying." : "Practice runs for the duration above.";
-  $("weather-note").textContent = config.engine === "base" ? "Base game weather uses daylight hours."
-    : config.weather === "rain" ? "Wet effects require RainFX-capable CSP on each gaming PC."
-    : "Sol / CSP WeatherFX uses the track’s local clock.";
-  const canLaunch = !!state.account && !busy && !firstIssue;
-  $("launch-session").disabled = !canLaunch;
-  $("launch-session").textContent = state.server === "offline" ? "Start server" : "Launch session";
-  $("build-decision").dataset.error = String(!canLaunch);
-  $("build-decision").textContent = busy ? "Session changes unlock when the lobby is empty." : firstIssue || (state.server === "offline"
-    ? "Start the lobby with these settings." : "Launching applies this setup to the lobby.");
-  const previewTrack = TRACK(chosen.track);
-  const previewKey = `${previewTrack.id}/${chosen.layout}`;
-  if (draftPreviewKey !== previewKey) {
-    $("build-track-preview").innerHTML = trackPreview(previewTrack, chosen.layout);
-    draftPreviewKey = previewKey;
+const builder = new SessionBuilder({
+  onChange: (config) => {
+    const current = serverSetup(state.current);
+    $("draft-status").textContent = Object.entries(config).every(([key, value]) => JSON.stringify(value) === JSON.stringify(current[key])) ? "" : "Unapplied changes";
+  },
+  previewRenderer: (track, layout, element) => {
+    element.innerHTML = trackPreview(TRACK(track.id), layout?.id);
     requestAnimationFrame(paintMaps);
-  }
-  $("brief-track").textContent = `${previewTrack.name} · ${chosen.layout}`;
-  const info = [
-    ["Weekend", Number.isFinite(isRace ? config.laps : config.practice) ? `${formats[chosen.format]} · ${eventLength(chosen)}` : "Enter a duration"],
-    ["Cars / slots", `${chosen.cars.length} ${chosen.cars.length === 1 ? "model" : "models"} · ${Number.isFinite(config.drivers) ? config.drivers : "—"} drivers`],
-    ["Weather", `${weatherNames[config.weather]} · ${config.time || "—"}`],
-    ["ABS / TC", [config.abs, config.tc].map((value) => ["Off", "Factory", "Allowed"][value]).join(" / ")],
-  ];
-  $("brief-facts").innerHTML = info.map(([name, value]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join("");
-
-  const sameSetup = state.current.track === chosen.track && state.current.layout === chosen.layout
-    && state.current.format === chosen.format && state.current.cars.join(",") === chosen.cars.join(",")
-    && Object.keys(defaults).every((key) => state.current.settings[key] === config[key]);
-  $("draft-status").textContent = sameSetup ? "" : "Unapplied changes";
+  },
+});
+function syncBuilderCatalog(config = getBuild()) {
+  builder.setCatalog({
+    cars:carChoices(),
+    tracks:trackChoices().map((track) => ({...track,
+      layouts:track.layouts.map((name) => {
+        const source = track.assetLayouts.find((layout) => layout.name.toLowerCase().includes(name.toLowerCase())) ||
+          (track.assetLayouts.length === 1 ? track.assetLayouts[0] : null);
+        return {id:name, name, pitboxes:source?.pitboxes || (track.id === "imola" ? 18 : 24),
+          image:source?.image, outline:source?.outline};
+      }),
+    })),
+    weather:weatherModes.base.map((id) => ({id, name:weatherNames[id]})),
+    weather_profiles:weatherModes.sol.map((id) => ({id, name:weatherNames[id]})),
+  });
+  builder.load(serverSetup(config));
+  refreshSavedSetups();
 }
+function loadBuild(config) { syncBuilderCatalog(config); }
+function updateBuild() { builder.setStatus({occupied:state.server === "busy", allowed:!!state.account}); }
+const savedSetups = new Map();
+function accountSetups() {
+  const id = state.account?.id;
+  if (!savedSetups.has(id)) savedSetups.set(id, new Map());
+  return savedSetups.get(id);
+}
+function refreshSavedSetups() {
+  const selected = $("saved-presets").value;
+  $("saved-presets").replaceChildren(new Option("Select a setup", ""), ...[...accountSetups().keys()].map((name) => new Option(name, name)));
+  $("saved-presets").value = selected;
+}
+$("save-preset").onclick = () => {
+  if (builder.firstIssue()) { builder.validate(true); return; }
+  const name = $("preset-name").value.trim();
+  if (!name) { $("preset-name").focus(); showNotice("Enter a setup name."); return; }
+  accountSetups().set(name, structuredClone(getBuild()));
+  refreshSavedSetups();
+  showNotice("Setup saved for this preview account.");
+};
+$("load-preset").onclick = () => {
+  const saved = accountSetups().get($("saved-presets").value);
+  if (saved) loadBuild(saved);
+};
+$("delete-preset").onclick = () => { accountSetups().delete($("saved-presets").value); refreshSavedSetups(); };
 
 function openBuild(index) {
   if (index !== "custom") {
     const preset = presets[Number(index)];
-    const settings = { ...defaults, practice: preset.format === "practice" ? 60 : defaults.practice };
-    loadBuild({ ...preset, cars: carGroups[preset.group], settings });
+    const settings = { ...defaults, practice: preset.format === "practice" ? 180 : 30 };
+    const cars = carGroups[preset.group];
+    loadBuild({ ...preset, cars, car_slots:Object.fromEntries(cars.map((car) => [car, 5])), settings });
     showNotice(`${preset.title} loaded into Session setup.`);
   }
-  selectBuilderTab("grid");
   updateBuild();
   $("build-title").focus({ preventScroll: true });
   $("builder").scrollIntoView({ block: "start" });
@@ -1456,10 +1483,24 @@ function toggleAccount(open) {
 document.addEventListener("click", (event) => {
   const build = event.target.closest("[data-build]");
   const mod = event.target.closest("[data-mod]");
+  const download = event.target.closest("[data-download-mod]");
   const filter = event.target.closest("[data-filter]");
   const close = event.target.closest("[data-close]");
   if (build) openBuild(build.dataset.build);
   if (mod) openDetails(mod.dataset.mod);
+  if (download) {
+    const sample = mods.find((item) => String(item.id) === download.dataset.downloadMod);
+    const kind = sample.kind === "car" ? "cars" : "tracks";
+    const installed = state.assets[kind].find((item) => item.upload && item.name === sample.name);
+    if (installed) {
+      const link = document.createElement("a");
+      link.href = `/api/mods/${kind}/${encodeURIComponent(installed.id)}/download`;
+      link.download = installed.id + ".zip";
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } else showNotice("This is a sample mod. Download uploaded files from the live Mod Library.");
+  }
   if (close) close.closest("dialog").close();
   if (filter) {
     state.filter = filter.dataset.filter;
@@ -1555,31 +1596,9 @@ $("asset-credits").addEventListener("click", () => {
   $("details-dialog").showModal();
 });
 
-all("[data-build-tab]").forEach((button, index, tabs) => {
-  button.addEventListener("click", () => selectBuilderTab(button.dataset.buildTab));
-  button.addEventListener("keydown", (event) => {
-    const increment = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!increment && event.key !== "Home" && event.key !== "End") return;
-    event.preventDefault();
-    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-      : (index + increment + tabs.length) % tabs.length;
-    selectBuilderTab(tabs[next].dataset.buildTab, true);
-  });
-});
-all("[data-lineup]").forEach((button) => button.addEventListener("click", () => {
-  const selection = carGroups[button.dataset.lineup] || [];
-  all("#car-options input").forEach((input) => { input.checked = selection.includes(input.value); });
-  updateBuild();
+all("[data-lineup]").forEach((control) => control.addEventListener("click", () => {
+  builder.setCars(carGroups[control.dataset.lineup] || []);
 }));
-all("[data-clock]").forEach((button) => button.addEventListener("click", () => {
-  $("start-time").value = button.dataset.clock;
-  updateBuild();
-}));
-$("build-form").addEventListener("input", (event) => {
-  if (event.target.id === "track-select") layouts();
-  if (event.target.id === "weather-engine") weatherOptions($("conditions").value);
-  updateBuild();
-});
 $("reset-draft").addEventListener("click", () => {
   loadBuild(state.current);
   updateBuild();
@@ -1588,7 +1607,7 @@ $("reset-draft").addEventListener("click", () => {
 $("build-form").addEventListener("submit", (event) => {
   event.preventDefault();
   updateBuild();
-  if ($("launch-session").disabled) return;
+  if (!builder.validate(true)) return;
   state.current = getBuild();
   state.server = "empty";
   $("fixture").value = state.server;
@@ -1622,6 +1641,10 @@ $("upload-dialog").addEventListener("close", () => {
 
 window.addEventListener("hashchange", navigate);
 window.addEventListener("resize", paintMaps);
+try {
+  const response = await fetch("/api/catalog", {cache:"no-store"});
+  if (response.ok) state.assets = await response.json();
+} catch { /* The standalone preview can still use its sample catalog. */ }
 renderPresets();
 loadBuild(state.current);
 navigate();

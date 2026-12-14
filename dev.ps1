@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1024, 65535)]
-    [int]$Port = 8765
+    [int]$Port = 8765,
+    [string]$AssettoCorsaPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,7 @@ $env:PADDOCK_ROOT = Join-Path $repoRoot 'state\local'
 $env:PADDOCK_DATA_DIR = Join-Path $env:PADDOCK_ROOT 'state'
 $env:PADDOCK_PUBLIC_ORIGIN = ''
 $env:PADDOCK_JOIN_HOST = ''
+$env:PADDOCK_LOCAL_ASSETS = $AssettoCorsaPath
 New-Item -ItemType Directory -Path $env:PADDOCK_ROOT -Force | Out-Null
 
 $setupAccount = @'
@@ -47,7 +49,7 @@ try {
     }
     Write-Host "Panel:   http://127.0.0.1:$Port/"
     Write-Host "Preview: http://127.0.0.1:$Port/preview"
-    & $localPython -m uvicorn app:app --host 127.0.0.1 --port $Port --reload --no-proxy-headers
+    & $localPython -m uvicorn dev:create_app --factory --host 127.0.0.1 --port $Port --reload --no-proxy-headers
 }
 finally {
     Pop-Location
