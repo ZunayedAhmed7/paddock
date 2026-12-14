@@ -24,6 +24,7 @@ os.environ["PADDOCK_PUBLIC_ORIGIN"] = "https://paddock.example.com"
 os.environ["PADDOCK_DATA_DIR"] = str(Path(workspace.name) / "state")
 
 import app
+from artwork import export_artwork, install_artwork
 from controller import Controller, ENTRIES, SERVER, INTENT, ROLLBACK
 from core import CONTENT, Problem, catalog, db, media_file, media_url, upload_path
 import dev
@@ -109,6 +110,54 @@ class PaddockTests(unittest.TestCase):
                 self.assertNotEqual(updated[1], base)
                 self.assertEqual(client.get(base + "session-slots.mjs").status_code, 404)
                 self.assertEqual(client.get(updated[1] + "session-slots.mjs").status_code, 200)
+
+    def test_stock_artwork_import_fills_existing_server_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            steam = root / "assettocorsa/content"
+            server = root / "server/content"
+            car = Path("cars/abarth500")
+            track = Path("tracks/ks_barcelona")
+            for content in (steam, server):
+                (content / car / "ui").mkdir(parents=True)
+                (content / car / "data.acd").write_bytes(b"existing physics")
+                (content / track / "layout_gp/data").mkdir(parents=True)
+                (content / track / "layout_gp/data/surfaces.ini").write_text("existing surface")
+                (content / track / "models_layout_gp.ini").write_text("existing layout")
+
+            photo = b"\xff\xd8\xff\xe0" + b"car preview"
+            outline = b"\x89PNG\r\n\x1a\n" + b"track outline"
+            (steam / car / "skins/white").mkdir(parents=True)
+            (steam / car / "skins/white/preview.jpg").write_bytes(photo)
+            (steam / car / "ui/ui_car.json").write_text('{"name":"Abarth 500","brand":"Abarth"}')
+            (steam / car / "ui/badge.png").write_bytes(outline + b" incoming")
+            (server / car / "ui/badge.png").write_bytes(outline + b" existing")
+            (steam / track / "ui/layout_gp").mkdir(parents=True)
+            (steam / track / "ui/layout_gp/preview.jpg").write_bytes(photo)
+            (steam / track / "ui/layout_gp/outline.png").write_bytes(outline)
+            (steam / track / "ui/layout_gp/ui_track.json").write_text('{"name":"Barcelona GP","pitboxes":24}')
+            (steam / "cars/client_only/ui").mkdir(parents=True)
+            (steam / "cars/client_only/data.acd").write_bytes(b"client-only physics")
+            (steam / "cars/client_only/ui/preview.jpg").write_bytes(photo)
+
+            pack = root / "artwork.zip"
+            self.assertEqual(export_artwork(steam.parent, pack), 7)
+            with zipfile.ZipFile(pack) as bundle:
+                self.assertTrue(all("/ui/" in filename for filename in bundle.namelist()))
+            self.assertEqual(install_artwork(pack, server), {"added": 5, "existing": 1, "unmatched": 1})
+            self.assertEqual(install_artwork(pack, server), {"added": 0, "existing": 6, "unmatched": 1})
+            self.assertFalse((server / "cars/client_only").exists())
+            self.assertEqual((server / car / "data.acd").read_bytes(), b"existing physics")
+            self.assertEqual((server / car / "ui/badge.png").read_bytes(), outline + b" existing")
+
+            with patch("core.CONTENT", server), patch("routes.CONTENT", server), self.login("owner") as client:
+                available = client.get("/api/catalog").json()
+                self.assertEqual(available["cars"][0]["name"], "Abarth 500")
+                self.assertEqual(client.get(available["cars"][0]["image"]).content, photo)
+                layout = available["tracks"][0]["layouts"][0]
+                self.assertEqual((layout["name"], layout["pitboxes"]), ("Barcelona GP", 24))
+                self.assertEqual(client.get(layout["image"]).content, photo)
+                self.assertEqual(client.get(layout["outline"]).content, outline)
 
     @contextmanager
     def uploaded_mod(self, kind, identifier, files):
