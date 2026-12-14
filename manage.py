@@ -45,11 +45,18 @@ def main():
     weather = commands.add_parser("import-weather", help="Import WeatherFX settings from a Content Manager server config.")
     weather.add_argument("name")
     weather.add_argument("file", help="Source ini file, or - to read standard input.")
+    artwork = commands.add_parser("import-artwork", help="Add missing stock car and track artwork from an exported ZIP.")
+    artwork.add_argument("file", help="Artwork ZIP, or - with file input redirection.")
     arguments = parser.parse_args()
 
     try:
         if arguments.command == "import-weather":
             install_weather(arguments.name, arguments.file)
+            return
+        if arguments.command == "import-artwork":
+            from artwork import import_command
+
+            import_command(arguments.file)
             return
         store = AccountStore()
         if arguments.command == "list-users":

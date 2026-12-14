@@ -65,6 +65,24 @@ sudo journalctl -u paddock-update.service -u paddock-controller.service -n 80 --
 
 Treat publishing a release as permission to run that code on the Dell. Keep repository write access limited to the people you trust with deployment.
 
+## Stock car and track artwork
+
+The dedicated server can run stock content with just the server data. Paddock reads preview images, badges, and track layout metadata from UI files in the full Steam game installation.
+
+On the gaming PC, open PowerShell in your Paddock checkout. Use Steam’s **Assetto Corsa → Properties → Installed Files → Browse** to find the full game folder and substitute its path below.
+
+```powershell
+py -3 .\artwork.py "D:\SteamLibrary\steamapps\common\assettocorsa" "$env:USERPROFILE\Downloads\paddock-artwork.zip"
+```
+
+Copy `paddock-artwork.zip` to your home directory on the Dell through SFTP. With Paddock's artwork import release installed, run this in your existing PuTTY window.
+
+```bash
+sudo paddock-users import-artwork - < ~/paddock-artwork.zip
+```
+
+The import fills missing UI files for stock cars, tracks, and layouts already installed. It reports added, existing, and unmatched files. Reload Paddock to see the previews, names, and pit counts. The ZIP contains UI files and can stay on your own machines.
+
 ## Sol and CSP WeatherFX
 
 Export a server preset from Content Manager with compatible CSP and Sol settings. Import its `server_cfg.ini` on the Dell. The import reads the weather fields and validates the chosen graphics string.
