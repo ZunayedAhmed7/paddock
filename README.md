@@ -36,6 +36,20 @@ node --check web/live.js
 
 See [deployment](deploy/README.md) for the initial migration, Codespaces access, and optional Cloudflare route.
 
+### Local UI on Windows
+
+In PowerShell, use Python 3.12 or newer to create the environment and install the app and test dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r tests\requirements.txt
+powershell -ExecutionPolicy Bypass -File .\dev.ps1
+```
+
+The launcher binds to `127.0.0.1:8765`, reloads Python changes, and keeps local data in the ignored `state/local` folder. It creates a throwaway `dev-owner` account on the first run and prints its credentials on each launch. These credentials are also saved in `state/local/login.json`. Use `-Port 8766` to choose another port, and press Ctrl+C to stop.
+
+Sign in at <http://127.0.0.1:8765/>. The live dashboard shows an offline game and empty catalog until you supply game content and a server. Visit <http://127.0.0.1:8765/preview> after signing in for the interactive prototype with sample content. Refresh the browser to see HTML, CSS, and JavaScript edits.
+
 ## Content and weather
 
 Install or pack Assetto Corsa through Steam. The repository includes project code and credited interface artwork. Game binaries, tracks, mods and passwords are supplied separately by the host. The UI prototype carries the original artwork credits.

@@ -1,4 +1,4 @@
-import fcntl
+import errno
 import json
 import os
 import shutil
@@ -11,6 +11,11 @@ from pathlib import Path, PurePosixPath
 
 from core import (CONTENT, DATA, FLOOR, ID, KINDS, MAX_EXPANDED, QUOTA, ROOT, STAGING, TOKEN,
                   TRASH, Problem, atomic_json, db, file_exists, safe_id, track_layouts, upload_path, valid_car)
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 MAX_FILES = 20_000
 ARCHIVE_TYPES = {
@@ -27,8 +32,14 @@ def upload_lock(identifier):
     path = STAGING / f"{identifier}.lock"
     with path.open("a+b") as file:
         try:
-            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
+            if os.name == "nt":
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                raise
             raise Problem("This upload is busy. Wait and retry.") from error
         yield
 

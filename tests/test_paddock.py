@@ -2,6 +2,8 @@ import io
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -18,7 +20,7 @@ os.environ["PADDOCK_DATA_DIR"] = str(Path(workspace.name) / "state")
 import app
 from controller import Controller, ENTRIES, SERVER, INTENT, ROLLBACK
 from core import CONTENT, Problem, db
-from mods import install_mods, parse_members, remove_mod
+from mods import install_mods, parse_members, remove_mod, upload_lock
 from session import Session, render_configs
 
 VANILLA = b"[SERVER]\nNAME=Paddock\nPASSWORD=localgame\nADMIN_PASSWORD=localadmin\nTRACK=magione\nCARS=bmw_m3_e30\n[WEATHER_4]\nGRAPHICS=3_clear\n"
@@ -134,6 +136,29 @@ class PaddockTests(unittest.TestCase):
             with zipfile.ZipFile(archive({name:b"test"})) as package:
                 with self.assertRaises(Problem):
                     parse_members(package)
+
+    def test_upload_lock_excludes_other_processes_and_releases_after_error(self):
+        identifier = "a" * 32
+        contender = """
+from core import Problem
+from mods import upload_lock
+try:
+    with upload_lock("a" * 32):
+        pass
+except Problem:
+    raise SystemExit(0)
+raise SystemExit("A concurrent process acquired the upload lock.")
+"""
+        with self.assertRaisesRegex(RuntimeError, "interrupted"):
+            with upload_lock(identifier):
+                result = subprocess.run(
+                    [sys.executable, "-c", contender], cwd=Path(__file__).resolve().parent.parent,
+                    capture_output=True, text=True, timeout=15,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                raise RuntimeError("interrupted")
+        with upload_lock(identifier):
+            pass
 
     @patch.object(shutil, "disk_usage", return_value=shutil._ntuple_diskusage(100 * 1024**3, 20 * 1024**3, 80 * 1024**3))
     def test_permission_resumable_install_owner_removal(self, _disk):
