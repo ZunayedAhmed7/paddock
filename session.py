@@ -2,7 +2,7 @@ import configparser
 import re
 from io import StringIO
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -24,9 +24,10 @@ class Session(BaseModel):
     track: str
     layout: str = ""
     cars: list[str] = Field(min_length=1, max_length=12)
+    car_slots: dict[str, Annotated[int, Field(ge=1, le=24, strict=True)]] | None = None
     drivers: int = Field(default=3, ge=1, le=24, strict=True)
     mode: Literal["practice", "race"] = "practice"
-    practice: int = Field(default=30, ge=0, le=180, strict=True)
+    practice: int = Field(default=180, ge=0, le=180, strict=True)
     qualifying: int = Field(default=8, ge=0, le=120, strict=True)
     laps: int = Field(default=5, ge=1, le=100, strict=True)
     grid_wait: int = Field(default=45, ge=10, le=180, strict=True)
@@ -46,6 +47,15 @@ class Session(BaseModel):
     damage: int = Field(default=50, ge=0, le=100, strict=True)
     fuel: int = Field(default=100, ge=0, le=200, strict=True)
     wear: int = Field(default=100, ge=0, le=200, strict=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_defaults(cls, value):
+        if isinstance(value, dict) and "practice" not in value and (
+            value.get("car_slots") is None or value.get("mode") == "race"
+        ):
+            return {**value, "practice": 30}
+        return value
 
     @field_validator("track", "weather")
     @classmethod
@@ -68,8 +78,22 @@ class Session(BaseModel):
 
     @model_validator(mode="after")
     def check_settings(self):
+        if self.car_slots is not None:
+            if set(self.car_slots) != set(self.cars):
+                raise ValueError("Provide a slot count for exactly the selected car models.")
+            total = sum(self.car_slots.values())
+            if total > 24:
+                raise ValueError("Use at most 24 slots in total.")
+            if "drivers" in self.model_fields_set and self.drivers != total:
+                raise ValueError("Driver slots must match the per-car slot total.")
+            self.drivers = total
         if self.drivers < len(self.cars):
             raise ValueError("Set at least one slot for each car model.")
+        if self.car_slots is None:
+            self.car_slots = {
+                car: self.drivers // len(self.cars) + int(index < self.drivers % len(self.cars))
+                for index, car in enumerate(self.cars)
+            }
         if self.mode == "practice" and self.practice == 0:
             raise ValueError("Practice needs a duration.")
         if self.engine == "base" and not "08:00" <= self.clock <= "18:00":
@@ -211,8 +235,14 @@ def render_configs(selection, previous):
         "SESSION_START": str(selection.grip), "RANDOMNESS": "0", "SESSION_TRANSFER": "100", "LAP_GAIN": "0",
     }
     entry = parser()
-    for index in range(selection.drivers):
-        model = selection.cars[index % len(selection.cars)]
+    remaining = dict(selection.car_slots)
+    models = []
+    while len(models) < selection.drivers:
+        for model in selection.cars:
+            if remaining[model]:
+                models.append(model)
+                remaining[model] -= 1
+    for index, model in enumerate(models):
         skins = sorted(p.name for p in (CONTENT / "cars" / model / "skins").glob("*")
                        if p.is_dir() and not p.is_symlink() and re.fullmatch(r"[a-zA-Z0-9_-]+", p.name))
         entry[f"CAR_{index}"] = {

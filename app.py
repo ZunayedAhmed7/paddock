@@ -212,6 +212,21 @@ def script():
     return FileResponse(WEB / "live.js", media_type="text/javascript")
 
 
+@app.get("/session-slots.mjs")
+def session_slots_script():
+    return FileResponse(WEB / "session-slots.mjs", media_type="text/javascript")
+
+
+@app.get("/session-setup.css")
+def session_setup_stylesheet():
+    return FileResponse(WEB / "session-setup.css", media_type="text/css")
+
+
+@app.get("/session-builder.mjs")
+def session_builder_script():
+    return FileResponse(WEB / "session-builder.mjs", media_type="text/javascript")
+
+
 @app.get("/api/session")
 def session_status(request: Request):
     if not accounts.session_account(request.cookies.get(SESSION_COOKIE)):

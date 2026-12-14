@@ -1,4 +1,4 @@
-"use strict";
+import {SessionBuilder, contentImage} from "./session-builder.mjs";
 
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
@@ -69,13 +69,17 @@ function renderStatus() {
   const info = state.info;
   const track = info && liveTrack(info.track);
   $("feature").dataset.circuit = track?.id || (info ? info.track : "offline");
-  $("feature-image").replaceChildren();
-  if (track?.image && track.id !== "monza") {
-    const image = make("img");
-    image.src = track.image;
-    image.alt = "";
-    $("feature-image").append(image);
+  const layout = track?.layouts.find((item) => info.track === track.id + "-" + item.id) ||
+    track?.layouts.find((item) => state.current?.track === track.id && item.id === state.current.layout) ||
+    track?.layouts.find((item) => !item.id) || track?.layouts[0];
+  const photo = layout && Object.hasOwn(layout, "image") ? layout.image : track?.image;
+  const outline = layout && Object.hasOwn(layout, "outline") ? layout.outline : track?.outline;
+  const artwork = photo || outline || "";
+  if (state.liveArtwork !== artwork) {
+    state.liveArtwork = artwork;
+    $("feature-image").replaceChildren(...(artwork ? [contentImage(artwork, {contain:!photo})] : []));
   }
+  $("feature-image").classList.toggle("has-content-art", !!artwork);
   $("live-track").textContent = info ? track?.name || itemLabel(info.track) : "Server offline";
   $("live-layout").textContent = info ? info.name : "Launch a session to start the lobby.";
   $("service-state").dataset.state = info ? "online" : "offline";
@@ -101,122 +105,34 @@ function renderStatus() {
   updatePreview();
 }
 
-async function poll() {
+async function refreshStatus() {
   try { state.info = await api("/session"); }
   catch { state.info = null; }
   renderStatus();
+  window.dispatchEvent(new CustomEvent("paddock-status-updated", {detail:state.info}));
+}
+
+async function poll() {
+  await refreshStatus();
   setTimeout(poll, 4000);
 }
+
+window.addEventListener("paddock-status-refresh", refreshStatus);
 
 function options(element, entries, chosen) {
   element.replaceChildren(...entries.map(({id,name}) => new Option(name, id)));
   if (entries.some((item) => item.id === chosen)) element.value = chosen;
 }
 
-const fields = {
-  drivers:"driver-slots", practice:"practice-minutes", qualifying:"qualify-minutes", laps:"race-laps",
-  grid_wait:"grid-wait", time_rate:"time-rate", air:"air-temperature", road:"road-temperature",
-  wind:"wind-speed", grip:"track-grip", abs:"abs-mode", tc:"tc-mode", damage:"damage-rate",
-  fuel:"fuel-rate", wear:"tyre-rate",
-};
-const toggles = { stability:"stability", clutch:"auto-clutch", blankets:"tyre-blankets" };
-const defaults = {
-  drivers:3, practice:30, qualifying:8, laps:5, grid_wait:45, time_rate:1, air:24, road:31,
-  wind:5, grip:100, abs:1, tc:1, damage:50, fuel:100, wear:100,
-  stability:false, clutch:true, blankets:true, mode:"practice", engine:"base", clock:"17:15", weather:"clear", layout:"",
-};
-
-function selectedCars() { return all("#car-options input:checked").map((field) => field.value); }
-
-function setCars(ids) {
-  $("car-options").replaceChildren(...state.catalog.cars.map((car) => {
-    const choice = make("label");
-    const field = make("input");
-    field.type = "checkbox";
-    field.value = car.id;
-    field.checked = ids.includes(car.id);
-    choice.append(field, make("span", car.name));
-    return choice;
-  }));
-}
-
-function setLayouts(chosen) {
-  const track = state.catalog.tracks.find((item) => item.id === $("track-select").value);
-  options($("layout-select"), track?.layouts || [], chosen);
-}
-
-function setWeather(chosen) {
-  const profiles = state.catalog.weather_profiles;
-  $("weather-engine").options[0].disabled = profiles.length === 0;
-  if ($("weather-engine").value === "sol" && !profiles.length) $("weather-engine").value = "base";
-  const isSol = $("weather-engine").value === "sol";
-  options($("conditions"), isSol ? profiles : state.catalog.weather, chosen);
-  $("weather-note").textContent = isSol ? "Drivers need the compatible CSP and Sol setup used by this profile." :
-    profiles.length ? "Base-game clock runs from 08:00 to 18:00." :
-    "Sol presets appear here after the owner imports one from Content Manager.";
-}
-
-function loadSetup(saved) {
-  const data = {...defaults, ...saved};
-  options($("track-select"), state.catalog.tracks, data.track);
-  setLayouts(data.layout);
-  setCars(data.cars || state.catalog.cars.slice(0, 1).map((car) => car.id));
-  Object.entries(fields).forEach(([key, id]) => { $(id).value = data[key]; });
-  Object.entries(toggles).forEach(([key, id]) => { $(id).checked = data[key]; });
-  $("session-format").value = data.mode;
-  $("weather-engine").value = data.engine;
-  $("start-time").value = data.clock;
-  setWeather(data.weather);
-  updatePreview();
-}
-
-function selection() {
-  return {
-    ...Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, Number($(id).value)])),
-    ...Object.fromEntries(Object.entries(toggles).map(([key, id]) => [key, $(id).checked])),
-    track: $("track-select").value, layout: $("layout-select").value, cars: selectedCars(),
-    clock: $("start-time").value, weather: $("conditions").value, engine: $("weather-engine").value,
-    mode: $("session-format").value,
-  };
-}
-
-function updatePreview() {
-  if (!state.catalog) return;
-  const config = selection();
-  const track = state.catalog.tracks.find((item) => item.id === config.track);
-  const layout = track?.layouts.find((item) => item.id === config.layout);
-  $("brief-track").textContent = track?.name || "Install a track";
-  $("car-count").textContent = `${config.cars.length} selected`;
-  const preview = $("build-track-preview");
-  preview.replaceChildren();
-  if (track?.image) {
-    const image = make("img");
-    image.src = track.image;
-    image.alt = "";
-    preview.append(image);
-  }
-  $("brief-facts").replaceChildren(...[
-    ["Layout", layout?.name || "—"], ["Grid", `${config.drivers} drivers`],
-    ["Session", config.mode === "race" ? `${config.laps} laps` : `${config.practice} min`],
-    ["Time", config.clock || "—"],
-  ].map(([name,value]) => {
-    const row = make("div");
-    row.append(make("dt", name), make("dd", value));
-    return row;
-  }));
-  all("[data-race-setting]").forEach((field) => { field.hidden = config.mode !== "race"; });
-  all("[data-clock]").forEach((item) => { item.disabled = item.dataset.clock > "18:00" && config.engine === "base"; });
-  const room = layout?.pitboxes;
-  $("driver-slots").max = Math.min(room || 24, 24);
-  const blocked = state.info?.clients ? "Wait until the lobby is empty." :
-    !config.cars.length || !track ? "Choose at least one car and a track." :
-    config.cars.length > config.drivers ? "Set at least one slot per car model." :
-    room && config.drivers > room ? `This layout has ${room} pits.` :
-    config.engine === "base" && (config.clock < "08:00" || config.clock > "18:00") ? "Choose a time from 08:00 to 18:00." :
-    config.mode === "practice" && !config.practice ? "Set a practice duration." : "";
-  $("build-decision").textContent = blocked;
-  $("launch-session").disabled = !!blocked || state.busy;
-}
+const builder = new SessionBuilder({onChange: (config) => {
+  const current = state.current;
+  const same = current && Object.entries(config).every(([key, value]) =>
+    JSON.stringify(value) === JSON.stringify(current[key]));
+  $("draft-status").textContent = same || !config.track && !config.cars.length ? "" : "Unapplied changes";
+}});
+function loadSetup(saved) { builder.load(saved); }
+function selection() { return builder.selection(); }
+function updatePreview() { builder.setStatus({busy:state.busy, occupied:!!state.info?.clients}); }
 
 async function awaitJob(id) {
   for (let attempt = 0; attempt < 450; attempt++) {
@@ -251,40 +167,61 @@ function renderStorage() {
 
 function renderMods() {
   const search = $("mod-search").value.trim().toLowerCase();
-  const rows = ["cars","tracks"].flatMap((kind) => state.catalog[kind].map((item) => ({...item, kind})))
+  const uploads = ["cars","tracks"].flatMap((kind) => state.catalog[kind].map((item) => ({...item, kind})))
+    .filter((item) => item.upload);
+  const rows = uploads
     .filter((item) => (state.filter === "all" || state.filter === item.kind.slice(0,-1)) &&
-        `${item.name} ${item.id}`.toLowerCase().includes(search));
+        `${item.name} ${item.id} ${item.upload.uploader}`.toLowerCase().includes(search));
   $("mod-rows").replaceChildren(...rows.map((item) => {
-    const card = make("article", undefined, "mod-card");
+    const card = make("article", undefined, "mod-card uploaded-mod-card");
     const media = make("div", undefined, "media-preview");
-    if (item.image) {
-      const image = make("img");
-      image.loading = "lazy";
-      image.src = item.image;
-      image.alt = item.name + " preview";
-      media.append(image);
-    } else media.append(make("span", "Preview unavailable", "media-empty"));
-    const content = make("div", undefined, "box");
-    const facts = [item.kind === "cars" ? "Car" : "Track", item.upload ? bytes(item.upload.size) : "Bundled content"];
-    if (item.upload) facts.push("Uploaded by " + item.upload.uploader);
-    content.append(make("h3", item.name), make("p", facts.join(" · "), "help"));
-    if (item.upload && state.me.role === "owner") {
-      content.append(button("Remove mod", async () => {
+    media.append(contentImage(item.image || item.outline, {contain:!item.image && !!item.outline}));
+    const content = make("div", undefined, "mod-copy");
+    const facts = [bytes(item.upload.size), "Uploaded by " + item.upload.uploader];
+    const heading = make("div", undefined, "mod-heading");
+    if (item.badge) {
+      const badge = make("img", undefined, "content-badge");
+      badge.src = item.badge;
+      badge.alt = "";
+      badge.loading = "lazy";
+      badge.onerror = () => badge.remove();
+      heading.append(badge);
+    }
+    heading.append(make("h3", item.name));
+    content.append(make("span", item.kind === "cars" ? "Car" : "Track", "mod-kind"), heading,
+      make("p", facts.join(" · "), "help"));
+    const actions = make("div", undefined, "mod-actions");
+    const download = make("a", "Download", "button secondary compact");
+    download.href = `/api/mods/${item.kind}/${encodeURIComponent(item.id)}/download`;
+    download.download = item.id + ".zip";
+    download.setAttribute("aria-label", "Download " + item.name);
+    download.title = "Download mod as a ZIP";
+    actions.append(download);
+    if (state.me.role === "owner") {
+      const remove = button("Remove mod", async () => {
         if (!confirm("Remove " + item.name + " from the server?")) return;
         const result = await api(`/mods/${item.kind}/${item.id}`, {method:"DELETE"});
         await awaitJob(result.job);
         await loadCatalog();
-      }));
+      });
+      remove.setAttribute("aria-label", "Remove " + item.name);
+      actions.append(remove);
     }
-    card.append(media, content);
+    card.append(media, content, actions);
     return card;
   }));
-  if (!rows.length) $("mod-rows").append(make("p", "No matching cars or tracks.", "help"));
+  if (!rows.length) {
+    const empty = make("div", undefined, "mods-empty");
+    empty.append(make("h2", uploads.length ? "No matching uploads" : "No uploaded mods yet"),
+      make("p", uploads.length ? "Try another search or mod type." : "Cars and tracks uploaded by your group appear here after installation.", "help"));
+    $("mod-rows").append(empty);
+  }
 }
 
 async function loadCatalog() {
   const previous = state.catalog ? selection() : null;
   state.catalog = await api("/catalog");
+  builder.setCatalog(state.catalog);
   loadSetup(previous || state.current || (state.info ? {
     track:liveTrack(state.info.track)?.id, cars:state.info.cars, drivers:Math.min(24,state.info.maxclients),
   } : null));
@@ -378,7 +315,6 @@ function navigate() {
   if (active === "mods") showUploads().catch((error) => message(error.message));
 }
 
-$("build").onclick = () => $("build-title").focus();
 $("join-address").onclick = () => {
   $("join-details").textContent = "Add this address in Content Manager Online. " + state.info.join_address;
   $("join-details").hidden = false;
@@ -391,12 +327,12 @@ $("server-toggle").onclick = run(async () => {
     await awaitJob(job);
   } finally {
     state.busy = false;
-    renderStatus();
+    await refreshStatus();
   }
 });
 $("build-form").addEventListener("submit", run(async (event) => {
   event.preventDefault();
-  if (state.busy || $("launch-session").disabled) return;
+  if (state.busy || !builder.validate(true)) return;
   state.busy = true;
   renderStatus();
   try {
@@ -406,16 +342,12 @@ $("build-form").addEventListener("submit", run(async (event) => {
     state.current = settings;
   } finally {
     state.busy = false;
-    renderStatus();
+    await refreshStatus();
   }
 }));
-$("build-form").addEventListener("input", (event) => {
-  if (event.target.id === "track-select") setLayouts();
-  if (event.target.id === "weather-engine") setWeather();
-  updatePreview();
-});
 $("reset-draft").onclick = () => loadSetup(state.current);
 $("save-preset").onclick = run(async () => {
+  if (builder.firstIssue()) { builder.validate(true); return; }
   await api("/presets", {method:"PUT",json:{name:$("preset-name").value,settings:selection()}});
   await reloadPresets();
   message("Setup saved.");
@@ -430,37 +362,15 @@ $("delete-preset").onclick = run(async () => {
     await reloadPresets();
   }
 });
-const selectTab = (activeTab) => {
-  for (const control of all("[data-build-tab]")) {
-    const active = activeTab === control.dataset.buildTab;
-    control.setAttribute("aria-selected", String(active));
-    control.tabIndex = active ? 0 : -1;
-    $("panel-" + control.dataset.buildTab).hidden = !active;
-  }
-};
-const tabs = all("[data-build-tab]");
-selectTab("grid");
-tabs.forEach((tab, index) => {
-  tab.onclick = () => selectTab(tab.dataset.buildTab);
-  tab.onkeydown = (event) => {
-    if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
-    event.preventDefault();
-    const offset = event.key === "ArrowRight" ? 1 : -1;
-    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
-      (index + offset + tabs.length) % tabs.length;
-    selectTab(tabs[next].dataset.buildTab);
-    tabs[next].focus();
-  };
-});
-all("[data-clock]").forEach((item) => { item.onclick = () => { $("start-time").value = item.dataset.clock; updatePreview(); }; });
 all("[data-lineup]").forEach((item) => { item.onclick = () => {
+  if (!state.catalog) return;
   const set = {
     gt3: ["bmw_z4_gt3","mercedes_sls_gt3","mclaren_mp412c_gt3"],
     cup: ["ks_mazda_mx5_cup"], drift: ["bmw_m3_e30_drift","bmw_z4_drift"], clear: [],
   }[item.dataset.lineup];
   const chosen = state.catalog.cars.filter((car) => set.includes(car.id)).map((car) => car.id);
   if (!chosen.length && set.length) message("No cars from that lineup are installed.");
-  else setCars(chosen);
+  else builder.setCars(chosen);
   updatePreview();
 }; });
 all("[data-filter]").forEach((item) => { item.onclick = () => {

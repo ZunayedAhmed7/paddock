@@ -34,7 +34,7 @@ def install_weather(name, filename):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Manage zunayed7.Paddock web accounts.")
+    parser = argparse.ArgumentParser(description="Manage Paddock.zunayed7 web accounts.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list-users", help="List accounts and their current status.")
     add_user = commands.add_parser("add-user", help="Create an account.")

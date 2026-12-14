@@ -24,6 +24,9 @@ jobs:
           .venv/bin/python -m pip install -r requirements.txt -r tests/requirements.txt
           .venv/bin/python -m unittest discover -s tests -v
           node --check web/live.js
+          node --check web/session-builder.mjs
+          node --check web/dev-controls.mjs
+          node --test tests/session_slots.test.mjs
           bash -n deploy/install.sh deploy/update.sh
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'

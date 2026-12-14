@@ -10,8 +10,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from core import (CHUNK, DATA, FLOOR, KINDS, MAX_UPLOAD, ROOT, TOKEN, Problem, add_job, can_upload,
-                  catalog, db, enqueue_control, media_file, safe_id, storage, upload_path, CONTENT)
+                  catalog, db, enqueue_control, media_file, safe_id, storage, track_layouts, upload_path, CONTENT)
 from mods import reserve_remaining, upload_lock
+from downloads import download_mod
 from session import Session, WEATHER, validate_content, weather_profiles
 
 
@@ -69,9 +70,18 @@ def routes(accounts, check_origin, session_cookie):
         }
 
     @router.get("/media/{kind}/{identifier}")
-    def image(kind: Literal["cars", "tracks"], identifier: str, _who=Depends(account)):
+    def image(kind: Literal["cars", "tracks"], identifier: str,
+              asset: Literal["preview", "badge", "outline"] = "preview", layout: str | None = None,
+              _who=Depends(account)):
         folder = CONTENT / kind / safe_id(identifier)
-        found = media_file(kind, folder) if folder.is_dir() and not folder.is_symlink() else None
+        if layout is not None:
+            if kind != "tracks":
+                raise HTTPException(400, "Only tracks have layouts.")
+            if layout:
+                safe_id(layout)
+            if layout not in dict(track_layouts(folder)):
+                raise HTTPException(404, "Track layout unavailable.")
+        found = media_file(kind, folder, asset, layout) if folder.is_dir() and not folder.is_symlink() else None
         if not found:
             raise HTTPException(404, "Preview unavailable.")
         path, mime = found
@@ -81,6 +91,8 @@ def routes(accounts, check_origin, session_cookie):
     def configuration(_who=Depends(account)):
         try:
             state = json.loads((DATA / "lobby-state.json").read_text())
+            if state.get("selection"):
+                state["selection"] = Session.model_validate(state["selection"]).model_dump()
         except (OSError, ValueError):
             state = {"running": True, "selection": None}
         return state
@@ -110,7 +122,8 @@ def routes(accounts, check_origin, session_cookie):
             rows = connection.execute(
                 "SELECT name,payload FROM presets WHERE username=? ORDER BY name", (who["username"],),
             ).fetchall()
-        return [{"name": row["name"], "settings": json.loads(row["payload"])} for row in rows]
+        return [{"name": row["name"], "settings": Session.model_validate_json(row["payload"]).model_dump()}
+                for row in rows]
 
     @router.put("/presets")
     def store_preset(preset: Preset, who=Depends(writer)):
@@ -270,6 +283,13 @@ def routes(accounts, check_origin, session_cookie):
             connection.execute("UPDATE uploads SET state='cancelled' WHERE id=?", (identifier,))
             upload_path(identifier).unlink(missing_ok=True)
         return {"cancelled": True}
+
+    @router.get("/mods/{kind}/{identifier}/download")
+    def download(kind: Literal["cars", "tracks"], identifier: str, _who=Depends(account)):
+        try:
+            return download_mod(kind, identifier)
+        except FileNotFoundError:
+            raise HTTPException(404, "Only available uploaded mods can be downloaded here.") from None
 
     @router.delete("/mods/{kind}/{identifier}", status_code=202)
     def remove(kind: Literal["cars", "tracks"], identifier: str, who=Depends(owner)):

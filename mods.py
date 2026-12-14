@@ -1,4 +1,4 @@
-import fcntl
+import errno
 import json
 import os
 import shutil
@@ -6,11 +6,16 @@ import stat
 import tempfile
 import time
 import zipfile
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path, PurePosixPath
 
 from core import (CONTENT, DATA, FLOOR, ID, KINDS, MAX_EXPANDED, QUOTA, ROOT, STAGING, TOKEN,
                   TRASH, Problem, atomic_json, db, file_exists, safe_id, track_layouts, upload_path, valid_car)
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 MAX_FILES = 20_000
 ARCHIVE_TYPES = {
@@ -21,15 +26,47 @@ JOURNAL = DATA / "mod-transaction.json"
 
 
 @contextmanager
+def file_lock(path, message, shared=False):
+    with path.open("a+b") as file:
+        try:
+            if os.name == "nt":
+                # The Windows development server serializes readers as well.
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                raise
+            raise Problem(message) from error
+        yield
+
+
+@contextmanager
 def upload_lock(identifier):
     if not TOKEN.fullmatch(identifier):
         raise Problem("Upload unavailable.")
-    path = STAGING / f"{identifier}.lock"
-    with path.open("a+b") as file:
-        try:
-            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise Problem("This upload is busy. Wait and retry.") from error
+    with file_lock(STAGING / f"{identifier}.lock", "This upload is busy. Wait and retry."):
+        yield
+
+
+@contextmanager
+def mod_lock(kind, identifier, shared=False):
+    if kind not in KINDS:
+        raise Problem("Unknown mod type.")
+    safe_id(identifier)
+    directory = DATA / "mod-locks"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    with file_lock(directory / f"{kind}-{identifier}.lock",
+                   "This mod is being downloaded or changed. Try again shortly.", shared):
+        yield
+
+
+@contextmanager
+def mod_locks(items):
+    with ExitStack() as locks:
+        for kind, identifier in sorted(set(items)):
+            locks.enter_context(mod_lock(kind, identifier))
         yield
 
 
@@ -157,33 +194,35 @@ def original_record(connection, kind, identifier):
     return dict(row) if row else None
 
 
-def recover_mods():
+def recover_mods(*, locked=False):
     if not JOURNAL.exists():
         return
     journal = json.loads(JOURNAL.read_text())
     if journal.get("committed"):
         JOURNAL.unlink()
         return
-    with db() as connection:
-        for item in reversed(journal["entries"]):
-            kind, identifier = item["kind"], item["id"]
-            if kind not in KINDS:
-                raise Problem("Invalid mod recovery record.")
-            target = CONTENT / kind / safe_id(identifier)
-            backup = TRASH / safe_id(item["backup"])
-            if backup.is_dir():
-                if target.is_dir() and not target.is_symlink():
+    items = [] if locked else [(item["kind"], item["id"]) for item in journal["entries"]]
+    with mod_locks(items):
+        with db() as connection:
+            for item in reversed(journal["entries"]):
+                kind, identifier = item["kind"], item["id"]
+                if kind not in KINDS:
+                    raise Problem("Invalid mod recovery record.")
+                target = CONTENT / kind / safe_id(identifier)
+                backup = TRASH / safe_id(item["backup"])
+                if backup.is_dir():
+                    if target.is_dir() and not target.is_symlink():
+                        shutil.rmtree(target)
+                    backup.rename(target)
+                elif not item["existed"] and target.is_dir() and not target.is_symlink():
                     shutil.rmtree(target)
-                backup.rename(target)
-            elif not item["existed"] and target.is_dir() and not target.is_symlink():
-                shutil.rmtree(target)
-            connection.execute("DELETE FROM mods WHERE kind=? AND id=?", (kind, identifier))
-            if item["original"]:
-                record = item["original"]
-                connection.execute(
-                    "INSERT INTO mods(kind,id,size,uploader,added) VALUES(:kind,:id,:size,:uploader,:added)", record,
-                )
-    JOURNAL.unlink()
+                connection.execute("DELETE FROM mods WHERE kind=? AND id=?", (kind, identifier))
+                if item["original"]:
+                    record = item["original"]
+                    connection.execute(
+                        "INSERT INTO mods(kind,id,size,uploader,added) VALUES(:kind,:id,:size,:uploader,:added)", record,
+                    )
+        JOURNAL.unlink()
 
 
 def install_mods(controller, identifier, username):
@@ -199,50 +238,51 @@ def install_mods(controller, identifier, username):
     with tempfile.TemporaryDirectory(dir=STAGING, prefix="extract-") as extracted:
         staging = Path(extracted)
         sizes = extract(archive_path, staging, identifier)
-        entries = []
-        with db() as connection:
-            used = connection.execute("SELECT COALESCE(SUM(size),0) FROM mods").fetchone()[0]
-            for index, (kind, mod_id) in enumerate(sizes):
-                target = CONTENT / kind / mod_id
-                if target.is_symlink() or target.exists() and not target.is_dir():
-                    raise Problem("An unsafe destination exists.")
-                existed = target.is_dir()
-                original = original_record(connection, kind, mod_id)
-                if existed and (not upload["replace_files"] or not original):
-                    raise Problem(f"{mod_id} already exists. The owner can replace previously uploaded mods.")
-                if existed and active_content(controller, kind, mod_id):
-                    raise Problem(f"{mod_id} is in the current session.")
-                used += sizes[(kind, mod_id)] - (original["size"] if original else 0)
-                entries.append({
-                    "kind": kind, "id": mod_id, "backup": f"{identifier}-{index}",
-                    "existed": existed, "original": original,
-                })
-            if used > QUOTA:
-                raise Problem("Installing this archive would exceed the mod quota.")
-        atomic_json(JOURNAL, {"entries": entries})
-        try:
-            for item in entries:
-                kind, mod_id = item["kind"], item["id"]
-                target = CONTENT / kind / mod_id
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if item["existed"]:
-                    target.rename(TRASH / item["backup"])
-                (staging / kind / mod_id).rename(target)
+        with mod_locks(sizes):
+            entries = []
             with db() as connection:
-                for (kind, mod_id), size in sizes.items():
-                    connection.execute(
-                        "INSERT OR REPLACE INTO mods(kind,id,size,uploader,added) VALUES(?,?,?,?,?)",
-                        (kind, mod_id, size, username, int(time.time())),
-                    )
-            atomic_json(JOURNAL, {"committed": True})
-        except Exception:
-            recover_mods()
-            raise
-        for item in entries:
-            old = TRASH / item["backup"]
-            if old.is_dir():
-                shutil.rmtree(old, ignore_errors=True)
-        JOURNAL.unlink(missing_ok=True)
+                used = connection.execute("SELECT COALESCE(SUM(size),0) FROM mods").fetchone()[0]
+                for index, (kind, mod_id) in enumerate(sizes):
+                    target = CONTENT / kind / mod_id
+                    if target.is_symlink() or target.exists() and not target.is_dir():
+                        raise Problem("An unsafe destination exists.")
+                    existed = target.is_dir()
+                    original = original_record(connection, kind, mod_id)
+                    if existed and (not upload["replace_files"] or not original):
+                        raise Problem(f"{mod_id} already exists. The owner can replace previously uploaded mods.")
+                    if existed and active_content(controller, kind, mod_id):
+                        raise Problem(f"{mod_id} is in the current session.")
+                    used += sizes[(kind, mod_id)] - (original["size"] if original else 0)
+                    entries.append({
+                        "kind": kind, "id": mod_id, "backup": f"{identifier}-{index}",
+                        "existed": existed, "original": original,
+                    })
+                if used > QUOTA:
+                    raise Problem("Installing this archive would exceed the mod quota.")
+            atomic_json(JOURNAL, {"entries": entries})
+            try:
+                for item in entries:
+                    kind, mod_id = item["kind"], item["id"]
+                    target = CONTENT / kind / mod_id
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if item["existed"]:
+                        target.rename(TRASH / item["backup"])
+                    (staging / kind / mod_id).rename(target)
+                with db() as connection:
+                    for (kind, mod_id), size in sizes.items():
+                        connection.execute(
+                            "INSERT OR REPLACE INTO mods(kind,id,size,uploader,added) VALUES(?,?,?,?,?)",
+                            (kind, mod_id, size, username, int(time.time())),
+                        )
+                atomic_json(JOURNAL, {"committed": True})
+            except Exception:
+                recover_mods(locked=True)
+                raise
+            for item in entries:
+                old = TRASH / item["backup"]
+                if old.is_dir():
+                    shutil.rmtree(old, ignore_errors=True)
+            JOURNAL.unlink(missing_ok=True)
     archive_path.unlink(missing_ok=True)
     with db() as connection:
         connection.execute("UPDATE uploads SET state='done' WHERE id=?", (identifier,))
@@ -252,6 +292,11 @@ def install_mods(controller, identifier, username):
 def remove_mod(controller, kind, identifier):
     if kind not in KINDS:
         raise Problem("Unknown mod type.")
+    with mod_lock(kind, identifier):
+        return _remove_mod(controller, kind, identifier)
+
+
+def _remove_mod(controller, kind, identifier):
     target = CONTENT / kind / safe_id(identifier)
     with db() as connection:
         original = original_record(connection, kind, identifier)
@@ -268,7 +313,7 @@ def remove_mod(controller, kind, identifier):
             connection.execute("DELETE FROM mods WHERE kind=? AND id=?", (kind, identifier))
         atomic_json(JOURNAL, {"committed": True})
     except Exception:
-        recover_mods()
+        recover_mods(locked=True)
         raise
     shutil.rmtree(TRASH / backup, ignore_errors=True)
     JOURNAL.unlink(missing_ok=True)
