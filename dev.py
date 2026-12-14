@@ -285,7 +285,7 @@ def create_app():
         markup = (panel.WEB / "index.html").read_text(encoding="utf-8")
         markup = markup.replace('  <main id="main"', banner + '\n  <main id="main"', 1)
         markup = markup.replace("</body>", '<script type="module" src="/dev-controls.mjs"></script>\n</body>')
-        return HTMLResponse(markup, headers=panel.PAGE_HEADERS)
+        return HTMLResponse(panel.versioned_markup(markup), headers=panel.PAGE_HEADERS)
 
     @demo.get("/api/session")
     def session_status(request: Request):

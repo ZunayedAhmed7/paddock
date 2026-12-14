@@ -2,6 +2,7 @@ import asyncio
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -82,6 +83,32 @@ class PaddockTests(unittest.TestCase):
                              headers=ORIGIN, follow_redirects=False)
         self.assertEqual(result.status_code, 303)
         return client
+
+    def test_frontend_assets_change_urls_together(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory) / "web"
+            shutil.copytree(app.WEB, web)
+            with patch.object(app, "WEB", web), self.login("owner") as client:
+                dashboard = client.get("/").text
+                entry = re.search(r'src="(/assets/[a-f0-9]{16}/)live\.js"', dashboard)
+                self.assertIsNotNone(entry)
+                base = entry[1]
+                self.assertIn(base + "paddock.css", dashboard)
+                self.assertIn(base + "session-builder.mjs", client.get("/preview").text)
+                for filename in ("live.js", "session-builder.mjs", "session-slots.mjs"):
+                    response = client.get(base + filename)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertTrue(response.headers["content-type"].startswith("text/javascript"))
+                    self.assertIn("immutable", response.headers["cache-control"])
+                self.assertEqual(client.get(base + "index.html").status_code, 404)
+
+                with (web / "session-slots.mjs").open("a", encoding="utf-8") as script:
+                    script.write("\n// Simulate a change to an imported module.\n")
+                updated = re.search(r'src="(/assets/[a-f0-9]{16}/)live\.js"', client.get("/").text)
+                self.assertIsNotNone(updated)
+                self.assertNotEqual(updated[1], base)
+                self.assertEqual(client.get(base + "session-slots.mjs").status_code, 404)
+                self.assertEqual(client.get(updated[1] + "session-slots.mjs").status_code, 200)
 
     @contextmanager
     def uploaded_mod(self, kind, identifier, files):
