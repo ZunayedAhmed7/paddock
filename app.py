@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 import time
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -22,6 +23,13 @@ from account_store import AccountStore, MAX_PASSWORD, SESSION_SECONDS, USERNAME,
 
 WEB = Path(__file__).resolve().parent / "web"
 LOGIN_MARKUP = (WEB / "login.html").read_text(encoding="utf-8")
+PANEL_ASSETS = {
+    "paddock.css": "text/css",
+    "session-setup.css": "text/css",
+    "live.js": "text/javascript",
+    "session-builder.mjs": "text/javascript",
+    "session-slots.mjs": "text/javascript",
+}
 GAME_STATUS_URL = "http://127.0.0.1:8081/INFO"
 STATUS_LIMIT_BYTES = 32_768
 LOGIN_LIMIT_BYTES = 4096
@@ -96,10 +104,27 @@ def redirect(path):
     return RedirectResponse(path, status_code=303, headers=PRIVATE_HEADERS)
 
 
+def panel_asset_bundle():
+    assets = {name: (WEB / name).read_bytes() for name in PANEL_ASSETS}
+    digest = hashlib.sha256()
+    for name, content in assets.items():
+        digest.update(f"{name} {len(content)}\n".encode("ascii"))
+        digest.update(content)
+    return digest.hexdigest()[:16], assets
+
+
+def versioned_markup(markup):
+    version, _ = panel_asset_bundle()
+    for name in PANEL_ASSETS:
+        url = f'"/assets/{version}/{name}"'
+        markup = markup.replace(f'"/{name}"', url).replace(f'"./{name}"', url)
+    return markup
+
+
 def show_login(message="", status_code=200, headers=None):
     error = f'<p class="paddock-login-error" role="alert">{escape(message)}</p>' if message else ""
     return HTMLResponse(
-        LOGIN_MARKUP.replace("<!-- LOGIN_ERROR -->", error),
+        versioned_markup(LOGIN_MARKUP).replace("<!-- LOGIN_ERROR -->", error),
         status_code=status_code,
         headers={**PAGE_HEADERS, **(headers or {})},
     )
@@ -181,16 +206,17 @@ def logout(request: Request):
 def index(request: Request):
     if not accounts.session_account(request.cookies.get(SESSION_COOKIE)):
         return redirect("/login")
-    return FileResponse(WEB / "index.html", headers=PAGE_HEADERS)
+    markup = (WEB / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(versioned_markup(markup), headers=PAGE_HEADERS)
 
 
 @app.get("/preview")
 def preview(request: Request):
     if not accounts.session_account(request.cookies.get(SESSION_COOKIE)):
         return redirect("/login")
-    return FileResponse(
-        WEB / "preview.html",
-        media_type="text/html",
+    markup = (WEB / "preview.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        versioned_markup(markup),
         headers={
             **PAGE_HEADERS,
             "Content-Security-Policy": (
@@ -199,6 +225,17 @@ def preview(request: Request):
                 "base-uri 'none'; form-action 'none'"
             ),
         },
+    )
+
+
+@app.get("/assets/{version}/{name}")
+def panel_asset(version: str, name: str):
+    current, assets = panel_asset_bundle()
+    if version != current or name not in assets:
+        raise HTTPException(404, "Panel asset unavailable.")
+    return Response(
+        assets[name], media_type=PANEL_ASSETS[name],
+        headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"},
     )
 
 
