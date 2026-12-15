@@ -632,7 +632,9 @@ raise SystemExit("A concurrent process acquired the upload lock.")
 
     @patch.object(shutil, "disk_usage", return_value=shutil._ntuple_diskusage(100 * 1024**3, 20 * 1024**3, 80 * 1024**3))
     def test_permission_resumable_install_owner_removal(self, _disk):
-        data = archive({"content/cars/test-car/data.acd": b"test data"}).getvalue()
+        pose_path = "content/cars/test-car/driver_base_pos.knh"
+        pose = b"test driver pose"
+        data = archive({"content/cars/test-car/data.acd": b"test data", pose_path: pose}).getvalue()
         with self.login("owner") as owner, self.login("driver") as driver:
             metadata = {"filename": "car.zip", "total": len(data)}
             self.assertEqual(driver.post("/api/uploads", headers=ORIGIN, json=metadata).status_code, 403)
@@ -651,6 +653,11 @@ raise SystemExit("A concurrent process acquired the upload lock.")
             self.assertEqual(finished.status_code, 202, finished.text)
             self.assertEqual(install_mods(Controller(), identifier, "driver"), "Installed 1 mod folder.")
             self.assertTrue((CONTENT / "cars/test-car/data.acd").is_file())
+            self.assertEqual((CONTENT.parent / pose_path).read_bytes(), pose)
+            download = driver.get("/api/mods/cars/test-car/download")
+            self.assertEqual(download.status_code, 200)
+            with zipfile.ZipFile(io.BytesIO(download.content)) as package:
+                self.assertEqual(package.read(pose_path), pose)
             cars = {car["id"]: car for car in driver.get("/api/catalog").json()["cars"]}
             self.assertEqual(cars["test-car"]["upload"]["uploader"], "driver")
             self.assertIsNone(cars["bmw_m3_e30"]["upload"])
