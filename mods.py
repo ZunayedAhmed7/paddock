@@ -20,7 +20,7 @@ else:
 MAX_FILES = 20_000
 ARCHIVE_TYPES = {
     ".acd", ".ai", ".dds", ".ini", ".json", ".kn5", ".lut", ".png", ".jpg", ".jpeg",
-    ".bank", ".txt", ".md", ".rto", ".vao", ".csv", ".xml", ".ksanim", ".tga", ".webp",
+    ".bank", ".txt", ".md", ".rto", ".vao", ".csv", ".xml", ".ksanim", ".knh", ".tga", ".webp",
 }
 JOURNAL = DATA / "mod-transaction.json"
 
